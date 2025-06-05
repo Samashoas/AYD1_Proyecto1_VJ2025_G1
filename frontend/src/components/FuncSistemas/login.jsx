@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Form, Button, Alert } from 'react-bootstrap'
+import { Form, Button, Alert, Spinner } from 'react-bootstrap'
 import { useAuten } from './Auten'
 import { Link, useNavigate } from 'react-router-dom'
 
 export default function Login() {
-  const { login } = useAuten()
+  const { login, loading } = useAuten()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -12,10 +12,17 @@ export default function Login() {
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    setError('')
+    
     if (login(email, password)) {
-      navigate('/dashboard')
+      // Redirigir según el tipo de usuario
+      if (email === 'admin@gmail.com') {
+        navigate('/admin/dashboard')
+      } else {
+        navigate('/dashboard')
+      }
     } else {
-      setError('Credenciales incorrectas. Usa admin@example.com o user@example.com con contraseña 123456')
+      setError('Credenciales incorrectas. Usa admin@gmail.com con contraseña 123456')
     }
   }
 
@@ -47,8 +54,21 @@ export default function Login() {
           />
         </Form.Group>
 
-        <Button variant="primary" type="submit" className="w-100">
-          Ingresar
+        <Button variant="primary" type="submit" className="w-100" disabled={loading}>
+          {loading ? (
+            <>
+              <Spinner
+                as="span"
+                animation="border"
+                size="sm"
+                role="status"
+                aria-hidden="true"
+              />
+              <span className="ms-2">Ingresando...</span>
+            </>
+          ) : (
+            'Ingresar'
+          )}
         </Button>
       </Form>
 
