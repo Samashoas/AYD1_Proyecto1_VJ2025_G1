@@ -43,6 +43,31 @@ function AdminPanel({ navigate }) {
           <i className="bi bi-people-fill me-2"></i>
           Gestionar Usuarios
         </button>
+
+        <button 
+          className="btn btn-warning"
+          onClick={() => navigate('/suscripciones')}
+        >
+          <i className="bi bi-card-checklist me-2"></i>
+          Gestionar Suscripciones
+        </button>
+
+        <button 
+          className="btn btn-info"
+          onClick={() => navigate('/gestionServicios')}
+        >
+          <i className="bi bi-box-seam me-2"></i>
+          Servicios Disponibles
+        </button>
+
+        <button 
+          className="btn btn-dark"
+          onClick={() => navigate('/panelControl')}
+        >
+          <i className="bi bi-speedometer2 me-2"></i>
+          Panel de Control
+        </button>
+
         <button 
           className="btn btn-primary"
           onClick={() => navigate('/reports')}
@@ -50,6 +75,7 @@ function AdminPanel({ navigate }) {
           <i className="bi bi-graph-up me-2"></i>
           Ver Reportes
         </button>
+
         <button 
           className="btn btn-secondary"
           onClick={() => navigate('/system-settings')}

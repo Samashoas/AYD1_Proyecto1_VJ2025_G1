@@ -1,317 +1,282 @@
-import React, { useState, useEffect } from 'react';
-import { Table, Select, Button, Space, Tag, Modal, Form, Input, message, Popconfirm } from 'antd';
-import moment from 'moment';
+import React, { useEffect, useState } from 'react';
+import './supscripciones.css';
 
-const { Column } = Table;
-const { Option } = Select;
-const { TextArea } = Input;
+const initData = () => {
+  if (!localStorage.getItem("tiposServicios")) {
+    const tipos = [
+      { ID: 1, Nombre: "Streaming", Descripcion: "Plataformas de video" },
+      { ID: 2, Nombre: "Almacenamiento", Descripcion: "Nube y backups" },
+    ];
+    localStorage.setItem("tiposServicios", JSON.stringify(tipos));
+  }
 
-const Subscriptiones = () => {
-  const [subscriptions, setSubscriptions] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [currentSubscription, setCurrentSubscription] = useState(null);
-  const [form] = Form.useForm();
+  if (!localStorage.getItem("servicios")) {
+    const servicios = [
+      { ID: 1, Precio: 20.99, Plan: "Premium", ID_TServicio: 1 },
+      { ID: 2, Precio: 10.5, Plan: "Básico", ID_TServicio: 2 },
+    ];
+    localStorage.setItem("servicios", JSON.stringify(servicios));
+  }
 
-  // Datos mock para métodos, servicios y usuarios (en una app real vendrían de APIs)
-  const [methods] = useState([
-    { id: 1, nombre: 'Tarjeta de crédito' },
-    { id: 2, nombre: 'PayPal' },
-    { id: 3, nombre: 'Transferencia bancaria' }
-  ]);
+  if (!localStorage.getItem("suscripciones")) {
+    const suscripciones = [
+      {
+        ID: 1,
+        Estado: "Activa",
+        Fecha_Inicio: "2025-06-01",
+        Fecha_venc: "2025-07-01",
+        ID_USUARIO: 1,
+        ID_SERVICIO: 1,
+        ID_METODO: 1,
+      },
+      {
+        ID: 2,
+        Estado: "Vencida",
+        Fecha_Inicio: "2025-04-01",
+        Fecha_venc: "2025-05-01",
+        ID_USUARIO: 2,
+        ID_SERVICIO: 2,
+        ID_METODO: 2,
+      },
+    ];
+    localStorage.setItem("suscripciones", JSON.stringify(suscripciones));
+  }
+};
 
-  const [services] = useState([
-    { id: 1, nombre: 'Premium', precio: 9.99 },
-    { id: 2, nombre: 'Básico', precio: 4.99 },
-    { id: 3, nombre: 'Gratis', precio: 0 }
-  ]);
+const Suscripciones = () => {
+  const [suscripciones, setSuscripciones] = useState([]);
+  const [servicios, setServicios] = useState([]);
+  const [tiposServicios, setTiposServicios] = useState([]);
+  const [filtroEstado, setFiltroEstado] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState("");
+  const [filtroFecha, setFiltroFecha] = useState("");
 
-  const [users] = useState([
-    { id: 1, nombre: 'Usuario 1', email: 'usuario1@example.com' },
-    { id: 2, nombre: 'Usuario 2', email: 'usuario2@example.com' },
-    { id: 3, nombre: 'Usuario 3', email: 'usuario3@example.com' }
-  ]);
+  const [formulario, setFormulario] = useState({
+    ID: null,
+    Estado: '',
+    Fecha_Inicio: '',
+    Fecha_venc: '',
+    ID_USUARIO: '',
+    ID_SERVICIO: '',
+    ID_METODO: 1,
+  });
 
-  // Cargar datos del localStorage al iniciar
   useEffect(() => {
-    loadSubscriptions();
+    initData();
+    setSuscripciones(JSON.parse(localStorage.getItem("suscripciones")) || []);
+    setServicios(JSON.parse(localStorage.getItem("servicios")) || []);
+    setTiposServicios(JSON.parse(localStorage.getItem("tiposServicios")) || []);
   }, []);
 
-  const loadSubscriptions = () => {
-    setLoading(true);
-    const storedSubscriptions = localStorage.getItem('subscriptions');
-    if (storedSubscriptions) {
-      setSubscriptions(JSON.parse(storedSubscriptions));
+  const obtenerTipoServicio = (idServicio) => {
+    const servicio = servicios.find(s => s.ID === idServicio);
+    const tipo = tiposServicios.find(t => t.ID === servicio?.ID_TServicio);
+    return tipo?.Nombre || "Desconocido";
+  };
+
+  const suscripcionesFiltradas = suscripciones.filter((s) => {
+    const tipoServicio = obtenerTipoServicio(s.ID_SERVICIO);
+    const fechaMatch = filtroFecha ? s.Fecha_venc.startsWith(filtroFecha) : true;
+    return (
+      (!filtroEstado || s.Estado === filtroEstado) &&
+      (!filtroTipo || tipoServicio === filtroTipo) &&
+      fechaMatch
+    );
+  });
+
+  const handleGuardar = () => {
+    const nuevasSuscripciones = [...suscripciones];
+    if (formulario.ID) {
+      const index = nuevasSuscripciones.findIndex(s => s.ID === formulario.ID);
+      nuevasSuscripciones[index] = formulario;
+    } else {
+      const nuevoID = suscripciones.length ? Math.max(...suscripciones.map(s => s.ID)) + 1 : 1;
+      nuevasSuscripciones.push({ ...formulario, ID: nuevoID });
     }
-    setLoading(false);
+    localStorage.setItem("suscripciones", JSON.stringify(nuevasSuscripciones));
+    setSuscripciones(nuevasSuscripciones);
+    resetFormulario();
   };
 
-  const saveSubscriptions = (data) => {
-    localStorage.setItem('subscriptions', JSON.stringify(data));
-    setSubscriptions(data);
+  const handleEditar = (s) => {
+    setFormulario(s);
   };
 
-  const showAddModal = () => {
-    setCurrentSubscription(null);
-    form.resetFields();
-    setIsModalVisible(true);
+  const handleEliminar = (id) => {
+    const nuevas = suscripciones.filter(s => s.ID !== id);
+    localStorage.setItem("suscripciones", JSON.stringify(nuevas));
+    setSuscripciones(nuevas);
   };
 
-  const showEditModal = (record) => {
-    setCurrentSubscription(record);
-    form.setFieldsValue({
-      ...record,
-      fecha_inicio: moment(record.fecha_inicio),
-      fecha_fin: moment(record.fecha_fin)
+  const resetFormulario = () => {
+    setFormulario({
+      ID: null,
+      Estado: '',
+      Fecha_Inicio: '',
+      Fecha_venc: '',
+      ID_USUARIO: '',
+      ID_SERVICIO: '',
+      ID_METODO: 1,
     });
-    setIsModalVisible(true);
-  };
-
-  const handleCancel = () => {
-    setIsModalVisible(false);
-  };
-
-  const handleSubmit = () => {
-    form.validateFields().then(values => {
-      const subscriptionData = {
-        ...values,
-        fecha_inicio: values.fecha_inicio.format('YYYY-MM-DD'),
-        fecha_fin: values.fecha_fin.format('YYYY-MM-DD'),
-        estado: values.estado || false
-      };
-
-      let updatedSubscriptions = [...subscriptions];
-      
-      if (currentSubscription) {
-        // Editar suscripción existente
-        subscriptionData.id = currentSubscription.id;
-        const index = updatedSubscriptions.findIndex(s => s.id === currentSubscription.id);
-        updatedSubscriptions[index] = subscriptionData;
-        message.success('Suscripción actualizada correctamente');
-      } else {
-        // Agregar nueva suscripción
-        subscriptionData.id = subscriptions.length > 0 
-          ? Math.max(...subscriptions.map(s => s.id)) + 1 
-          : 1;
-        updatedSubscriptions.push(subscriptionData);
-        message.success('Suscripción creada correctamente');
-      }
-
-      saveSubscriptions(updatedSubscriptions);
-      setIsModalVisible(false);
-    }).catch(info => {
-      console.log('Validate Failed:', info);
-    });
-  };
-
-  const handleDelete = (id) => {
-    const updatedSubscriptions = subscriptions.filter(s => s.id !== id);
-    saveSubscriptions(updatedSubscriptions);
-    message.success('Suscripción eliminada correctamente');
-  };
-
-  const toggleStatus = (id) => {
-    const updatedSubscriptions = subscriptions.map(s => 
-      s.id === id ? { ...s, estado: !s.estado } : s
-    );
-    saveSubscriptions(updatedSubscriptions);
-    message.success('Estado de suscripción actualizado');
-  };
-
-  const getStatusTag = (estado) => {
-    return estado ? (
-      <Tag color="green">ACTIVA</Tag>
-    ) : (
-      <Tag color="red">INACTIVA</Tag>
-    );
-  };
-
-  const getUserName = (userId) => {
-    const user = users.find(u => u.id === userId);
-    return user ? user.nombre : 'Usuario desconocido';
-  };
-
-  const getServiceName = (serviceId) => {
-    const service = services.find(s => s.id === serviceId);
-    return service ? service.nombre : 'Servicio desconocido';
-  };
-
-  const getMethodName = (methodId) => {
-    const method = methods.find(m => m.id === methodId);
-    return method ? method.nombre : 'Método desconocido';
   };
 
   return (
-    <div className="subscriptions-container">
-      <h1>Gestión de Suscripciones</h1>
-      
-      <div style={{ marginBottom: 16 }}>
-        <Button type="primary" onClick={showAddModal}>
-          Agregar Suscripción
-        </Button>
+    <div className="suscripciones-container">
+      <div className="suscripciones-header">
+        <h2>Gestión de Suscripciones</h2>
+        <button className="nuevo-btn" onClick={resetFormulario}>
+          Nueva Suscripción
+        </button>
       </div>
 
-      <Table 
-        dataSource={subscriptions} 
-        loading={loading}
-        rowKey="id"
-        pagination={{ pageSize: 10 }}
-        scroll={{ x: true }}
+      <div className="filtros">
+        <label>
+          Estado:
+          <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+            <option value="">Todos</option>
+            <option value="Activa">Activa</option>
+            <option value="Cancelada">Cancelada</option>
+            <option value="Vencida">Vencida</option>
+          </select>
+        </label>
+
+        <label>
+          Tipo de servicio:
+          <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
+            <option value="">Todos</option>
+            {tiposServicios.map((t) => (
+              <option key={t.ID} value={t.Nombre}>{t.Nombre}</option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Fecha vencimiento:
+          <input
+            type="month"
+            value={filtroFecha}
+            onChange={(e) => setFiltroFecha(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <table className="table-suscripciones">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Estado</th>
+            <th>Inicio</th>
+            <th>Vencimiento</th>
+            <th>ID Usuario</th>
+            <th>Servicio</th>
+            <th>Tipo Servicio</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {suscripcionesFiltradas.map((s) => (
+            <tr key={s.ID}>
+              <td>{s.ID}</td>
+              <td>
+                <span className={`badge badge-${s.Estado.toLowerCase()}`}>
+                  {s.Estado}
+                </span>
+              </td>
+              <td>{s.Fecha_Inicio}</td>
+              <td>{s.Fecha_venc}</td>
+              <td>{s.ID_USUARIO}</td>
+              <td>{s.ID_SERVICIO}</td>
+              <td>{obtenerTipoServicio(s.ID_SERVICIO)}</td>
+              <td>
+                <button className="btn-editar" onClick={() => handleEditar(s)}>
+                  Editar
+                </button>
+                <button className="btn-eliminar" onClick={() => handleEliminar(s.ID)}>
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3 style={{ marginTop: '30px' }}>
+        {formulario.ID ? "Editar Suscripción" : "Crear Nueva Suscripción"}
+      </h3>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleGuardar();
+        }}
+        className="formulario"
       >
-        <Column 
-          title="ID" 
-          dataIndex="id" 
-          key="id" 
-          sorter={(a, b) => a.id - b.id}
-        />
-        <Column 
-          title="Usuario" 
-          key="id_usuario"
-          render={(_, record) => getUserName(record.id_usuario)}
-        />
-        <Column 
-          title="Servicio" 
-          key="id_servicio"
-          render={(_, record) => getServiceName(record.id_servicio)}
-        />
-        <Column 
-          title="Método de pago" 
-          key="id_metodo"
-          render={(_, record) => getMethodName(record.id_metodo)}
-        />
-        <Column 
-          title="Fecha inicio" 
-          dataIndex="fecha_inicio" 
-          key="fecha_inicio"
-          sorter={(a, b) => new Date(a.fecha_inicio) - new Date(b.fecha_inicio)}
-        />
-        <Column 
-          title="Fecha fin" 
-          dataIndex="fecha_fin" 
-          key="fecha_fin"
-          sorter={(a, b) => new Date(a.fecha_fin) - new Date(b.fecha_fin)}
-        />
-        <Column 
-          title="Estado" 
-          dataIndex="estado" 
-          key="estado" 
-          render={(estado) => getStatusTag(estado)}
-          filters={[
-            { text: 'Activas', value: true },
-            { text: 'Inactivas', value: false },
-          ]}
-          onFilter={(value, record) => record.estado === value}
-        />
-        <Column
-          title="Acciones"
-          key="actions"
-          render={(_, record) => (
-            <Space size="middle">
-              <Button type="link" onClick={() => showEditModal(record)}>Editar</Button>
-              <Button type="link" onClick={() => toggleStatus(record.id)}>
-                {record.estado ? 'Desactivar' : 'Activar'}
-              </Button>
-              <Popconfirm
-                title="¿Estás seguro de eliminar esta suscripción?"
-                onConfirm={() => handleDelete(record.id)}
-                okText="Sí"
-                cancelText="No"
-              >
-                <Button type="link" danger>Eliminar</Button>
-              </Popconfirm>
-            </Space>
-          )}
-        />
-      </Table>
-
-      <Modal
-        title={currentSubscription ? "Editar Suscripción" : "Agregar Suscripción"}
-        visible={isModalVisible}
-        onOk={handleSubmit}
-        onCancel={handleCancel}
-        width={700}
-      >
-        <Form
-          form={form}
-          layout="vertical"
-          initialValues={{
-            estado: true
-          }}
-        >
-          <Form.Item
-            name="id_usuario"
-            label="Usuario"
-            rules={[{ required: true, message: 'Selecciona un usuario' }]}
+        <label>
+          Estado:
+          <select
+            value={formulario.Estado}
+            onChange={(e) => setFormulario({ ...formulario, Estado: e.target.value })}
+            required
           >
-            <Select placeholder="Selecciona un usuario">
-              {users.map(user => (
-                <Option key={user.id} value={user.id}>
-                  {user.nombre} ({user.email})
-                </Option>
-              ))}
-            </Select>
-          </Form.Item>
+            <option value="">Seleccione</option>
+            <option value="Activa">Activa</option>
+            <option value="Cancelada">Cancelada</option>
+            <option value="Vencida">Vencida</option>
+          </select>
+        </label>
 
-          <Form.Item
-            name="id_servicio"
-            label="Servicio"
-            rules={[{ required: true, message: 'Selecciona un servicio' }]}
-          >
-            <Select placeholder="Selecciona un servicio">
-              {services.map(service => (
-                <Option key={service.id} value={service.id}>
-                  {service.nombre} (${service.precio}/mes)
-                </Option>
-              ))}
-            </Select>
-          </Form.Item>
+        <label>
+          Fecha Inicio:
+          <input
+            type="date"
+            value={formulario.Fecha_Inicio}
+            onChange={(e) => setFormulario({ ...formulario, Fecha_Inicio: e.target.value })}
+            required
+          />
+        </label>
 
-          <Form.Item
-            name="id_metodo"
-            label="Método de pago"
-            rules={[{ required: true, message: 'Selecciona un método de pago' }]}
-          >
-            <Select placeholder="Selecciona un método de pago">
-              {methods.map(method => (
-                <Option key={method.id} value={method.id}>{method.nombre}</Option>
-              ))}
-            </Select>
-          </Form.Item>
+        <label>
+          Fecha Vencimiento:
+          <input
+            type="date"
+            value={formulario.Fecha_venc}
+            onChange={(e) => setFormulario({ ...formulario, Fecha_venc: e.target.value })}
+            required
+          />
+        </label>
 
-          <Form.Item
-            name="fecha_inicio"
-            label="Fecha de inicio"
-            rules={[{ required: true, message: 'Selecciona la fecha de inicio' }]}
-          >
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
+        <label>
+          ID Usuario:
+          <input
+            type="number"
+            value={formulario.ID_USUARIO}
+            onChange={(e) => setFormulario({ ...formulario, ID_USUARIO: parseInt(e.target.value) })}
+            required
+          />
+        </label>
 
-          <Form.Item
-            name="fecha_fin"
-            label="Fecha de fin"
-            rules={[{ required: true, message: 'Selecciona la fecha de fin' }]}
+        <label>
+          Servicio:
+          <select
+            value={formulario.ID_SERVICIO}
+            onChange={(e) => setFormulario({ ...formulario, ID_SERVICIO: parseInt(e.target.value) })}
+            required
           >
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
+            <option value="">Seleccione</option>
+            {servicios.map((s) => (
+              <option key={s.ID} value={s.ID}>
+                {s.Plan} - ${s.Precio}
+              </option>
+            ))}
+          </select>
+        </label>
 
-          <Form.Item
-            name="estado"
-            label="Estado"
-            valuePropName="checked"
-          >
-            <Switch checkedChildren="Activa" unCheckedChildren="Inactiva" />
-          </Form.Item>
-
-          <Form.Item
-            name="notas"
-            label="Notas adicionales"
-          >
-            <TextArea rows={4} />
-          </Form.Item>
-        </Form>
-      </Modal>
+        <button type="submit" className="nuevo-btn" style={{ marginTop: '10px' }}>
+          {formulario.ID ? "Actualizar" : "Guardar"}
+        </button>
+      </form>
     </div>
   );
 };
 
-export default Subscriptiones;
+export default Suscripciones;

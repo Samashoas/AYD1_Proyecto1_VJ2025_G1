@@ -20,67 +20,74 @@ export function AutenProvider({ children }) {
   }, [])
 
   const register = async (name, username, email, password, country, phoneCode, phoneNumber) => {
-    setLoading(true)
+  setLoading(true)
+  try {
+    // Obtener usuarios existentes
+    let users
     try {
-      // Obtener usuarios existentes
-      let users
-      try {
-        const storedUsers = localStorage.getItem('users')
-        const parsed = JSON.parse(storedUsers)
-        users = Array.isArray(parsed) ? parsed : []
-      } catch (error) {
-        console.error('Error reading users:', error)
-        users = []
-      }
-
-      // Validaciones
-      if (!email.includes('@')) {
-        throw new Error('El correo electrónico no es válido')
-      }
-
-      if (password.length < 6) {
-        throw new Error('La contraseña debe tener al menos 6 caracteres')
-      }
-
-      // Verificar duplicados
-      const emailExists = users.some(u => u.email === email)
-      const usernameExists = users.some(u => u.username === username)
-      const phoneExists = users.some(u => u.phone === `${phoneCode}${phoneNumber}`)
-
-      if (emailExists) throw new Error('El correo ya está registrado')
-      if (usernameExists) throw new Error('El nombre de usuario ya existe')
-      if (phoneExists) throw new Error('El número de teléfono ya está registrado')
-
-      // Crear nuevo usuario
-      const newUser = {
-        id: Date.now().toString(),
-        name,
-        username,
-        email,
-        password,
-        country,
-        phoneCode,
-        phoneNumber,
-        phone: `${phoneCode}${phoneNumber}`,
-        role: 'user',
-        permissions: ['view_profile'],
-        createdAt: new Date().toISOString()
-      }
-
-      // Guardar nuevo usuario
-      users.push(newUser)
-      localStorage.setItem('users', JSON.stringify(users))
-      localStorage.setItem('user', JSON.stringify(newUser))
-      setUser(newUser)
-
-      return true
+      const storedUsers = localStorage.getItem('users')
+      const parsed = JSON.parse(storedUsers)
+      users = Array.isArray(parsed) ? parsed : []
     } catch (error) {
-      console.error('Registration error:', error)
-      throw error
-    } finally {
-      setLoading(false)
+      console.error('Error reading users:', error)
+      users = []
     }
+
+    // Validaciones
+    if (!email.includes('@')) {
+      throw new Error('El correo electrónico no es válido')
+    }
+
+    if (password.length < 6) {
+      throw new Error('La contraseña debe tener al menos 6 caracteres')
+    }
+
+    // Verificar duplicados
+    const emailExists = users.some(u => u.email === email)
+    const usernameExists = users.some(u => u.username === username)
+    const phoneExists = users.some(u => u.phone === `${phoneCode}${phoneNumber}`)
+
+    if (emailExists) throw new Error('El correo ya está registrado')
+    if (usernameExists) throw new Error('El nombre de usuario ya existe')
+    if (phoneExists) throw new Error('El número de teléfono ya está registrado')
+
+    // Obtener y actualizar el último ID usado
+    let lastId = parseInt(localStorage.getItem('lastUserId'), 10)
+    if (isNaN(lastId)) lastId = 0
+    const newId = lastId + 1
+    localStorage.setItem('lastUserId', newId.toString())
+
+    // Crear nuevo usuario
+    const newUser = {
+      id: newId,
+      name,
+      username,
+      email,
+      password,
+      country,
+      phoneCode,
+      phoneNumber,
+      phone: `${phoneCode}${phoneNumber}`,
+      role: 'user',
+      permissions: ['view_profile'],
+      createdAt: new Date().toISOString()
+    }
+
+    // Guardar nuevo usuario
+    users.push(newUser)
+    localStorage.setItem('users', JSON.stringify(users))
+    localStorage.setItem('user', JSON.stringify(newUser))
+    setUser(newUser)
+
+    return true
+  } catch (error) {
+    console.error('Registration error:', error)
+    throw error
+  } finally {
+    setLoading(false)
   }
+}
+
 
   const login = (email, password) => {
     setLoading(true)
