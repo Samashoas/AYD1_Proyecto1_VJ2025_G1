@@ -63,8 +63,8 @@ END;
 /
 
 
---PROCEDIMIENTO PARA QUE EL ADMINISTRADOR ACTUALICE LA INFORMACION DE UN USUARIO
-CREATE OR REPLACE PROCEDURE sp_AD_update_user_info(
+--PROCEDIMIENTO PARA QUE EL ADMINISTRADOR Y EL USUARIO PUEDA ACTUALIZAR SU INFORMACION
+CREATE OR REPLACE PROCEDURE sp_update_user_info(
     p_id_usuario IN NUMBER,
     p_nombre IN VARCHAR2,
     p_apellido IN VARCHAR2,
@@ -127,4 +127,23 @@ BEGIN
     COMMIT;
 END;
 /
---PROCEDIMIENTO PARA ACTUALIZAR LA INFORMACION DE UN USUARIO
+
+
+--PROCEDIMIENTO PARA ACTIVAR O DESACTIVAR UN USUARIO(1 = activo, 0 = inactivo)
+CREATE OR REPLACE PROCEDURE sp_toggle_user_status(
+    p_id_usuario IN NUMBER,
+    p_activo IN NUMBER
+) AS
+BEGIN
+    -- Actualizar el estado del usuario
+    UPDATE USUARIO SET activo = p_activo, update_date = SYSDATE
+    WHERE id = p_id_usuario;
+
+    COMMIT;
+END;
+
+BEGIN
+    sp_toggle_user_status(1, 0); -- Desactivar usuario con ID 1
+    sp_toggle_user_status(4, 0); -- Activar usuario con ID 2
+END;
+/

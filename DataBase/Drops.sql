@@ -29,4 +29,5 @@ END;
 /
 
 DROP PROCEDURE sp_register_new_user;
-DROP PROCEDURE sp_AD_update_user_info;
+DROP PROCEDURE sp_update_user_info;
+DROP PROCEDURE sp_toggle_user_status;
