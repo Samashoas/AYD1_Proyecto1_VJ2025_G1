@@ -1,12 +1,13 @@
 --Tablas utilizadas para la base de datos de usuarios
-CREATE TABLE EXTENSION(
-    id NUMBER PRIMARY KEY,
-    numeral varchar(5) NOT NULL
-);
-
 CREATE TABLE PAIS(
     id NUMBER PRIMARY KEY,
     nombre VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE EXTENSION(
+    id NUMBER PRIMARY KEY,
+    codigo VARCHAR(6) NOT NULL,
+    id_pais NUMBER NOT NULL REFERENCES PAIS(id)
 );
 
 CREATE TABLE TELEFONO(
@@ -32,7 +33,10 @@ CREATE TABLE USUARIO(
     nombre VARCHAR(50) NOT NULL,
     apellido VARCHAR(50) NOT NULL,
     id_info_usuario NUMBER NOT NULL REFERENCES INFO_USUARIO(id),
-    activo NUMBER(1) NOT NULL
+    activo NUMBER(1) NOT NULL,
+    habilitado NUMBER(1) DEFAULT 1 NOT NULL,
+    creation_date DATE DEFAULT SYSDATE,
+    update_date DATE DEFAULT SYSDATE
 );
 CREATE SEQUENCE usuario_seq START WITH 1 INCREMENT BY 1;
 
