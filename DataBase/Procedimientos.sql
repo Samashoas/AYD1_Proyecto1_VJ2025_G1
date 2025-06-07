@@ -6,10 +6,10 @@ CREATE OR REPLACE PROCEDURE sp_register_new_user(
     p_nombre_usuario IN VARCHAR2,
     p_user_password IN VARCHAR2,
     p_verificado IN NUMBER,
-    p_habilitado IN NUMBER DEFAULT 1,
     p_numero_telefono IN NUMBER,
     p_id_pais IN NUMBER,
-    p_id_extension IN NUMBER
+    p_id_extension IN NUMBER,
+    p_habilitado IN NUMBER DEFAULT 1
 )AS
     v_correo_count NUMBER;
     v_usuario_count NUMBER;
@@ -17,6 +17,7 @@ CREATE OR REPLACE PROCEDURE sp_register_new_user(
     e_correo_exists EXCEPTION;
     e_usuario_exists EXCEPTION;
     e_password_invalid EXCEPTION;
+    e_usuario_deshabilitado EXCEPTION;
 BEGIN
     --Validar que el correo no exista
     SELECT COUNT(*) INTO v_correo_count
@@ -56,12 +57,16 @@ BEGIN
 
     -- Insertar en la tabla USUARIO
     INSERT INTO USUARIO (id, nombre, apellido, id_info_usuario, activo, habilitado)
-    VALUES (usuario_seq.NEXTVAL, p_nombre, p_apellido, info_usuario_seq.CURRVAL, 1);
+    VALUES (usuario_seq.NEXTVAL, p_nombre, p_apellido, info_usuario_seq.CURRVAL, 1, p_habilitado);
     
     COMMIT;
 END;
 /
 
+BEGIN
+    sp_update_user_info(3,'Josue', 'Samayoa', 'jss@gmail.com', 'jsssamayoa', '123ss45hash', 1, 55871751, 1, 1);
+END;
+/
 
 --PROCEDIMIENTO PARA QUE EL ADMINISTRADOR Y EL USUARIO PUEDA ACTUALIZAR SU INFORMACION
 CREATE OR REPLACE PROCEDURE sp_update_user_info(
@@ -79,10 +84,21 @@ CREATE OR REPLACE PROCEDURE sp_update_user_info(
     v_correo_count NUMBER;
     v_usuario_count NUMBER;
     v_password_count NUMBER;
+    v_habilitado NUMBER;
     e_correo_exists EXCEPTION;
     e_usuario_exists EXCEPTION;
     e_password_invalid EXCEPTION;
+    e_usuario_deshabilitado EXCEPTION;
 BEGIN
+    --Verifica si el usuario está habilitado(1 = habilitado, 0 = deshabilitado)
+    SELECT habilitado INTO v_habilitado
+    FROM USUARIO
+    WHERE id = p_id_usuario;
+
+    IF v_habilitado = 0 THEN
+        RAISE e_usuario_deshabilitado;
+    END IF;
+
     -- Validar que el correo no exista para otro usuario
     SELECT COUNT(*) INTO v_correo_count
     FROM INFO_USUARIO
@@ -134,16 +150,47 @@ CREATE OR REPLACE PROCEDURE sp_toggle_user_status(
     p_id_usuario IN NUMBER,
     p_activo IN NUMBER
 ) AS
+    v_habilitado NUMBER;
+    e_usuario_deshabilitado EXCEPTION;
 BEGIN
+    -- Verifica si el usuario está habilitado(1 = habilitado, 0 = deshabilitado)
+    SELECT habilitado INTO v_habilitado
+    FROM USUARIO
+    WHERE id = p_id_usuario;
+
+    IF v_habilitado = 0 THEN
+        RAISE e_usuario_deshabilitado;
+    END IF;
+
     -- Actualizar el estado del usuario
     UPDATE USUARIO SET activo = p_activo, update_date = SYSDATE
     WHERE id = p_id_usuario;
 
     COMMIT;
 END;
+/
 
+--PROCEDIMIENTO PARA ELIMINAR UN USUARIO (ES UN DELETE LOGICO, NO SE ELIMINA FISICAMENTE)
+CREATE OR REPLACE PROCEDURE sp_logic_delete_user(
+    p_id_usuario IN NUMBER,
+    p_habilitado IN NUMBER
+) AS
+    v_habilitado NUMBER;
+    e_usuario_deshabilitado EXCEPTION;
 BEGIN
-    sp_toggle_user_status(1, 0); -- Desactivar usuario con ID 1
-    sp_toggle_user_status(4, 0); -- Activar usuario con ID 2
+    -- Verifica si el usuario está habilitado(1 = habilitado, 0 = deshabilitado)
+    SELECT habilitado INTO v_habilitado
+    FROM USUARIO
+    WHERE id = p_id_usuario;
+
+    IF v_habilitado = 0 THEN
+        RAISE e_usuario_deshabilitado;
+    END IF;
+    -- Actualizar el estado del usuario
+    UPDATE USUARIO SET habilitado = p_habilitado, update_date = SYSDATE
+    WHERE id = p_id_usuario;
+
+    COMMIT;
 END;
 /
+
