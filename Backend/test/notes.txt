@@ -1,21 +1,14 @@
 Funciones del sistema:
 
 Endpoints Registro de usuarios(?
-    ✅ /api/register (POST) Registro de usuarios (todos menos el admin) se deben registrar en la plataforma; datos personales.        
-        Datos seguros a pedir:
-        Nombre (separar 2 nombres y 2 apellidos / o 1 y 1 si sólo tiene 2).
-        Username (único)
-        email (único)
-        contraseña (pedir)
-        País de residencia.
-        Número (extensión, número)
+    ✅ /api/register (POST) Registro de usuarios (todos menos el admin) se deben registrar en la plataforma; datos personales.
 
-    /api/email-conf (PUT) Verificación de correo (?
+    ✅/api/email-conf (PUT) Verificación de correo (?
         Con un botón cambiar el estado de verificado a no verificado.
         Viendo como estaba el front, solamente ingresar el correo y al momento de darle verificar cambiar eso xd
 
 Endpoints Login
-    /api/Login: (POST)
+    ✅/api/Login: (POST)
         Pedir Username y contraseña. Manejar Bearer token para mantener Id usuario (o username)
     /api/reset-password: Recuperación de contraseña (POST para obtener el token, luego PUT?)
         Solicitar correo, mandar "un correo" y pedir la nueva contraseña 2 veces, entonces se actualiza.

@@ -220,6 +220,69 @@ def login():
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# Verificación de correo electrónico (versión simplificada)
+@app.route('/api/email-verify', methods=['PUT'])
+def verify_email():
+    data = request.json
+    
+    if 'correo' not in data:
+        return jsonify({'error': 'El correo electrónico es requerido'}), 400
+        
+    correo = data['correo']
+    
+    try:
+        # Buscar al usuario por correo
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            return jsonify({'error': 'Correo no encontrado'}), 404
+            
+        # Verificar si ya está verificado
+        if info_usuario.verificado == 1:
+            return jsonify({'message': 'Esta cuenta ya ha sido verificada'}), 200
+            
+        # Obtener datos del usuario
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+        # Obtener datos de teléfono
+        telefono = TELEFONO.query.filter_by(id=info_usuario.id_telefono).first()
+        
+        # Actualizar estado usando el procedimiento almacenado
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Usamos el procedimiento sp_update_user_info para actualizar solo el campo verificado
+            cursor.callproc('sp_update_user_info', [
+                usuario.id,                  # ID de usuario
+                usuario.nombre,              # Mantener nombre actual
+                usuario.apellido,            # Mantener apellido actual
+                info_usuario.correo,         # Mantener correo actual
+                info_usuario.nombre_usuario, # Mantener nombre de usuario actual
+                info_usuario.user_password,  # Mantener contraseña actual
+                1,                           # Cambiar verificado a 1
+                telefono.numero,             # Mantener número actual
+                info_usuario.id_pais,        # Mantener país actual
+                telefono.id_extension        # Mantener extensión actual
+            ])
+            conn.commit()
+            
+            return jsonify({'message': 'Correo verificado exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
 if __name__ == '__main__':
     with app.app_context():
