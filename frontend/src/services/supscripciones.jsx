@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import './supscripciones.css';
+import { useAuten } from '../components/FuncSistemas/Auten';
 
 const initData = () => {
   if (!localStorage.getItem("tiposServicios")) {
@@ -44,12 +45,15 @@ const initData = () => {
 };
 
 const Suscripciones = () => {
+  const { user } = useAuten();
   const [suscripciones, setSuscripciones] = useState([]);
   const [servicios, setServicios] = useState([]);
   const [tiposServicios, setTiposServicios] = useState([]);
+  const [usuarios, setUsuarios] = useState([]);
   const [filtroEstado, setFiltroEstado] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroFecha, setFiltroFecha] = useState("");
+  const [error, setError] = useState(null);
 
   const [formulario, setFormulario] = useState({
     ID: null,
@@ -61,17 +65,33 @@ const Suscripciones = () => {
     ID_METODO: 1,
   });
 
+  const loadUsers = () => {
+    try {
+      const storedUsers = JSON.parse(localStorage.getItem('users')) || [];
+      setUsuarios(storedUsers);
+    } catch (error) {
+      console.error('Error loading users:', error);
+      setError('Error al cargar los usuarios');
+    }
+  };
+
   useEffect(() => {
     initData();
     setSuscripciones(JSON.parse(localStorage.getItem("suscripciones")) || []);
     setServicios(JSON.parse(localStorage.getItem("servicios")) || []);
     setTiposServicios(JSON.parse(localStorage.getItem("tiposServicios")) || []);
-  }, []);
+    loadUsers();
+  }, [user]);
 
   const obtenerTipoServicio = (idServicio) => {
     const servicio = servicios.find(s => s.ID === idServicio);
     const tipo = tiposServicios.find(t => t.ID === servicio?.ID_TServicio);
     return tipo?.Nombre || "Desconocido";
+  };
+
+  const obtenerNombreUsuario = (idUsuario) => {
+    const usuario = usuarios.find(u => u.id === idUsuario);
+    return idUsuario;
   };
 
   const suscripcionesFiltradas = suscripciones.filter((s) => {
@@ -122,11 +142,11 @@ const Suscripciones = () => {
 
   return (
     <div className="suscripciones-container">
+      {error && <div className="error-message">{error}</div>}
+      
       <div className="suscripciones-header">
         <h2>Gestión de Suscripciones</h2>
-        <button className="nuevo-btn" onClick={resetFormulario}>
-          Nueva Suscripción
-        </button>
+        
       </div>
 
       <div className="filtros">
@@ -167,10 +187,10 @@ const Suscripciones = () => {
             <th>Estado</th>
             <th>Inicio</th>
             <th>Vencimiento</th>
-            <th>ID Usuario</th>
+            <th>Usuario</th>
             <th>Servicio</th>
             <th>Tipo Servicio</th>
-            <th>Acciones</th>
+            {user && <th>Acciones</th>}
           </tr>
         </thead>
         <tbody>
@@ -184,97 +204,109 @@ const Suscripciones = () => {
               </td>
               <td>{s.Fecha_Inicio}</td>
               <td>{s.Fecha_venc}</td>
-              <td>{s.ID_USUARIO}</td>
+              <td>{obtenerNombreUsuario(s.ID_USUARIO)}</td>
               <td>{s.ID_SERVICIO}</td>
               <td>{obtenerTipoServicio(s.ID_SERVICIO)}</td>
-              <td>
-                <button className="btn-editar" onClick={() => handleEditar(s)}>
-                  Editar
-                </button>
-                <button className="btn-eliminar" onClick={() => handleEliminar(s.ID)}>
-                  Eliminar
-                </button>
-              </td>
+              {user && (
+                <td>
+                  <button className="btn-editar" onClick={() => handleEditar(s)}>
+                    Editar
+                  </button>
+                  <button className="btn-eliminar" onClick={() => handleEliminar(s.ID)}>
+                    Eliminar
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
 
-      <h3 style={{ marginTop: '30px' }}>
-        {formulario.ID ? "Editar Suscripción" : "Crear Nueva Suscripción"}
-      </h3>
+      {user && (
+        <>
+          <h3 style={{ marginTop: '30px' }}>
+            {formulario.ID ? "Editar Suscripción" : "Crear Nueva Suscripción"}
+          </h3>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleGuardar();
-        }}
-        className="formulario"
-      >
-        <label>
-          Estado:
-          <select
-            value={formulario.Estado}
-            onChange={(e) => setFormulario({ ...formulario, Estado: e.target.value })}
-            required
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleGuardar();
+            }}
+            className="formulario"
           >
-            <option value="">Seleccione</option>
-            <option value="Activa">Activa</option>
-            <option value="Cancelada">Cancelada</option>
-            <option value="Vencida">Vencida</option>
-          </select>
-        </label>
+            <label>
+              Estado:
+              <select
+                value={formulario.Estado}
+                onChange={(e) => setFormulario({ ...formulario, Estado: e.target.value })}
+                required
+              >
+                <option value="">Seleccione</option>
+                <option value="Activa">Activa</option>
+                <option value="Cancelada">Cancelada</option>
+                <option value="Vencida">Vencida</option>
+              </select>
+            </label>
 
-        <label>
-          Fecha Inicio:
-          <input
-            type="date"
-            value={formulario.Fecha_Inicio}
-            onChange={(e) => setFormulario({ ...formulario, Fecha_Inicio: e.target.value })}
-            required
-          />
-        </label>
+            <label>
+              Fecha Inicio:
+              <input
+                type="date"
+                value={formulario.Fecha_Inicio}
+                onChange={(e) => setFormulario({ ...formulario, Fecha_Inicio: e.target.value })}
+                required
+              />
+            </label>
 
-        <label>
-          Fecha Vencimiento:
-          <input
-            type="date"
-            value={formulario.Fecha_venc}
-            onChange={(e) => setFormulario({ ...formulario, Fecha_venc: e.target.value })}
-            required
-          />
-        </label>
+            <label>
+              Fecha Vencimiento:
+              <input
+                type="date"
+                value={formulario.Fecha_venc}
+                onChange={(e) => setFormulario({ ...formulario, Fecha_venc: e.target.value })}
+                required
+              />
+            </label>
 
-        <label>
-          ID Usuario:
-          <input
-            type="number"
-            value={formulario.ID_USUARIO}
-            onChange={(e) => setFormulario({ ...formulario, ID_USUARIO: parseInt(e.target.value) })}
-            required
-          />
-        </label>
+            <label>
+              Usuario:
+              <select
+                value={formulario.ID_USUARIO}
+                onChange={(e) => setFormulario({ ...formulario, ID_USUARIO: parseInt(e.target.value) })}
+                required
+              >
+                <option value="">Seleccione un usuario</option>
+                {usuarios.map((usuario) => (
+                  <option key={usuario.id} value={usuario.id}>
+                    {usuario.name} ({usuario.email})
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <label>
-          Servicio:
-          <select
-            value={formulario.ID_SERVICIO}
-            onChange={(e) => setFormulario({ ...formulario, ID_SERVICIO: parseInt(e.target.value) })}
-            required
-          >
-            <option value="">Seleccione</option>
-            {servicios.map((s) => (
-              <option key={s.ID} value={s.ID}>
-                {s.Plan} - ${s.Precio}
-              </option>
-            ))}
-          </select>
-        </label>
+            <label>
+              Servicio:
+              <select
+                value={formulario.ID_SERVICIO}
+                onChange={(e) => setFormulario({ ...formulario, ID_SERVICIO: parseInt(e.target.value) })}
+                required
+              >
+                <option value="">Seleccione</option>
+                {servicios.map((s) => (
+                  <option key={s.ID} value={s.ID}>
+                    {s.Plan} - ${s.Precio}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <button type="submit" className="nuevo-btn" style={{ marginTop: '10px' }}>
-          {formulario.ID ? "Actualizar" : "Guardar"}
-        </button>
-      </form>
+            <button type="submit" className="nuevo-btn" style={{ marginTop: '10px' }}>
+              {formulario.ID ? "Actualizar" : "Guardar"}
+            </button>
+          </form>
+        </>
+      )}
     </div>
   );
 };
