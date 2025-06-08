@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import './supscripciones.css';
+import '../vcss/supscripciones.css';
 import { useAuten } from '../components/FuncSistemas/Auten';
 
 const initData = () => {
   // Solo inicializa si no existen los datos
   if (!localStorage.getItem("tiposServicios")) {
     const tipos = [
-
       { ID: 1, Nombre: "Streaming", Descripcion: "Plataformas de video" },
       { ID: 2, Nombre: "Almacenamiento", Descripcion: "Nube y backups" },
       { ID: 3, Nombre: "Gaming", Descripcion: "Juegos en línea" },

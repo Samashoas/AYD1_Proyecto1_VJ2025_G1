@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import './servicios.css';
+import '../vcss/servicios.css';
 
 const initServiciosData = () => {
 if (!localStorage.getItem("tiposServicios")) {
