@@ -8,6 +8,7 @@ import ContraOlvidada from './components/FuncSistemas/contraolvidada'
 import GestionUsers from './components/Dashboard/gestionUsers'
 import Suscripciones from './services/supscripciones' 
 import Servicios from './services/servicios'
+import UsuarioSus from './pages/usuariosus' 
 
 export default function App() {
   const { user, isAdmin } = useAuten()
@@ -40,8 +41,16 @@ export default function App() {
           user && isAdmin() ? <Servicios /> : <Navigate to="/dashboard" />
         } 
       />
+      <Route 
+      path="/mis-suscripciones" 
+      element={
+        user && !isAdmin() ? <UsuarioSus /> : <Navigate to="/login" />
+      }
+      />
 
       <Route path="*" element={<Navigate to={user ? "/dashboard" : "/login"} />} />
+
+      
     </Routes>
   )
 }

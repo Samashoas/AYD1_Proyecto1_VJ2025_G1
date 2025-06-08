@@ -135,9 +135,7 @@ function UserPanel({ navigate }) {
           <i className="bi bi-card-checklist me-2"></i>
           Gestión de suscripciones
         </button>
-        
-        
-        
+      
         <button
           className="btn btn-dark"
           onClick={() => navigate('/metodos-pago')}

@@ -31,11 +31,17 @@ loadUsers();
 
 const loadUsers = () => {
 try {
-    const storedUsers = JSON.parse(localStorage.getItem('users')) || [];
-    setUsers(storedUsers);
+const storedUsers = JSON.parse(localStorage.getItem('users')) || [];
+// Asegurarse que cada usuario tenga el campo suscripciones
+const usersWithSubscriptions = storedUsers.map(user => ({
+    ...user,
+    suscripciones: user.suscripciones || []
+}));
+localStorage.setItem('users', JSON.stringify(usersWithSubscriptions));
+setUsers(usersWithSubscriptions);
 } catch (error) {
-    console.error('Error loading users:', error);
-    setError('Error al cargar los usuarios');
+console.error('Error loading users:', error);
+setError('Error al cargar los usuarios');
 }
 };
 

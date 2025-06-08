@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import '../vcss/supscripciones.css';
 import { useAuten } from '../components/FuncSistemas/Auten';
+import { Alert, Badge } from 'react-bootstrap';
 
 const initData = () => {
-  // Solo inicializa si no existen los datos
+  // Inicializar tipos de servicios
   if (!localStorage.getItem("tiposServicios")) {
     const tipos = [
       { ID: 1, Nombre: "Streaming", Descripcion: "Plataformas de video" },
@@ -18,13 +19,30 @@ const initData = () => {
     localStorage.setItem("tiposServicios", JSON.stringify(tipos));
   }
 
+  // Inicializar servicios
   if (!localStorage.getItem("servicios")) {
     const servicios = [
-      
+      {
+        ID: 1,
+        Nombre: "Netflix",
+        Plan: "Premium",
+        Precio: 15.99,
+        ID_TServicio: 1,
+        Descripcion: "Streaming de películas y series"
+      },
+      {
+        ID: 2,
+        Nombre: "Google Drive",
+        Plan: "200GB",
+        Precio: 2.99,
+        ID_TServicio: 2,
+        Descripcion: "Almacenamiento en la nube"
+      }
     ];
     localStorage.setItem("servicios", JSON.stringify(servicios));
   }
 
+  // Inicializar suscripciones
   if (!localStorage.getItem("suscripciones")) {
     const suscripciones = [
       {
@@ -48,6 +66,14 @@ const initData = () => {
     ];
     localStorage.setItem("suscripciones", JSON.stringify(suscripciones));
   }
+
+  // Inicializar suscripciones en usuarios
+  const usuarios = JSON.parse(localStorage.getItem('users')) || [];
+  const usuariosActualizados = usuarios.map(usuario => ({
+    ...usuario,
+    suscripciones: usuario.suscripciones || []
+  }));
+  localStorage.setItem('users', JSON.stringify(usuariosActualizados));
 };
 
 const Suscripciones = () => {
@@ -60,6 +86,7 @@ const Suscripciones = () => {
   const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroFecha, setFiltroFecha] = useState("");
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
 
   const [formulario, setFormulario] = useState({
     ID: null,
@@ -82,48 +109,77 @@ const Suscripciones = () => {
   };
 
   useEffect(() => {
-  initData();
-  setSuscripciones(JSON.parse(localStorage.getItem("suscripciones")) || []);
-  setServicios(JSON.parse(localStorage.getItem("servicios")) || []);
-  setTiposServicios(JSON.parse(localStorage.getItem("tiposServicios")) || []);
-  loadUsers();
-}, [user]);
+    initData();
+    setSuscripciones(JSON.parse(localStorage.getItem("suscripciones")) || []);
+    setServicios(JSON.parse(localStorage.getItem("servicios")) || []);
+    setTiposServicios(JSON.parse(localStorage.getItem("tiposServicios")) || []);
+    loadUsers();
+  }, [user]);
 
   const obtenerTipoServicio = (idServicio) => {
-  const servicio = servicios.find(s => s.ID === idServicio);
-  if (!servicio) return "Desconocido";
-  
-  const tipo = tiposServicios.find(t => t.ID === servicio.ID_TServicio);
-  return tipo?.Nombre || "Desconocido";
+    const servicio = servicios.find(s => s.ID === idServicio);
+    if (!servicio) return "Desconocido";
+    
+    const tipo = tiposServicios.find(t => t.ID === servicio.ID_TServicio);
+    return tipo?.Nombre || "Desconocido";
   };
 
   const obtenerNombreUsuario = (idUsuario) => {
     const usuario = usuarios.find(u => u.id === idUsuario);
-    return idUsuario;
+    return usuario ? `${usuario.name} (${usuario.email})` : idUsuario;
   };
 
-  const suscripcionesFiltradas = suscripciones.filter((s) => {
-    const tipoServicio = obtenerTipoServicio(s.ID_SERVICIO);
-    const fechaMatch = filtroFecha ? s.Fecha_venc.startsWith(filtroFecha) : true;
-    return (
-      (!filtroEstado || s.Estado === filtroEstado) &&
-      (!filtroTipo || tipoServicio === filtroTipo) &&
-      fechaMatch
-    );
-  });
+  const actualizarSuscripcionesUsuario = (suscripcion) => {
+    const usuariosActuales = JSON.parse(localStorage.getItem('users')) || [];
+    const usuarioIndex = usuariosActuales.findIndex(u => u.id === suscripcion.ID_USUARIO);
+    
+    if (usuarioIndex !== -1) {
+      const usuarioActualizado = { ...usuariosActuales[usuarioIndex] };
+      
+      if (!usuarioActualizado.suscripciones) {
+        usuarioActualizado.suscripciones = [];
+      }
+      
+      const suscripcionIndex = usuarioActualizado.suscripciones.findIndex(s => s.ID === suscripcion.ID);
+      
+      if (suscripcionIndex !== -1) {
+        usuarioActualizado.suscripciones[suscripcionIndex] = suscripcion;
+      } else {
+        usuarioActualizado.suscripciones.push(suscripcion);
+      }
+      
+      usuariosActuales[usuarioIndex] = usuarioActualizado;
+      localStorage.setItem('users', JSON.stringify(usuariosActuales));
+      setUsuarios(usuariosActuales);
+    }
+  };
 
   const handleGuardar = () => {
-    const nuevasSuscripciones = [...suscripciones];
-    if (formulario.ID) {
-      const index = nuevasSuscripciones.findIndex(s => s.ID === formulario.ID);
-      nuevasSuscripciones[index] = formulario;
-    } else {
-      const nuevoID = suscripciones.length ? Math.max(...suscripciones.map(s => s.ID)) + 1 : 1;
-      nuevasSuscripciones.push({ ...formulario, ID: nuevoID });
+    try {
+      const nuevasSuscripciones = [...suscripciones];
+      let suscripcionActualizada;
+      
+      if (formulario.ID) {
+        const index = nuevasSuscripciones.findIndex(s => s.ID === formulario.ID);
+        nuevasSuscripciones[index] = formulario;
+        suscripcionActualizada = formulario;
+      } else {
+        const nuevoID = suscripciones.length ? Math.max(...suscripciones.map(s => s.ID)) + 1 : 1;
+        suscripcionActualizada = { ...formulario, ID: nuevoID };
+        nuevasSuscripciones.push(suscripcionActualizada);
+      }
+      
+      localStorage.setItem("suscripciones", JSON.stringify(nuevasSuscripciones));
+      setSuscripciones(nuevasSuscripciones);
+      actualizarSuscripcionesUsuario(suscripcionActualizada);
+      
+      setSuccess(formulario.ID ? "Suscripción actualizada correctamente" : "Suscripción creada correctamente");
+      setTimeout(() => setSuccess(null), 3000);
+      resetFormulario();
+    } catch (error) {
+      setError("Error al guardar la suscripción");
+      console.error(error);
     }
-    localStorage.setItem("suscripciones", JSON.stringify(nuevasSuscripciones));
-    setSuscripciones(nuevasSuscripciones);
-    resetFormulario();
   };
 
   const handleEditar = (s) => {
@@ -131,9 +187,40 @@ const Suscripciones = () => {
   };
 
   const handleEliminar = (id) => {
-    const nuevas = suscripciones.filter(s => s.ID !== id);
-    localStorage.setItem("suscripciones", JSON.stringify(nuevas));
-    setSuscripciones(nuevas);
+    if (window.confirm("¿Estás seguro de eliminar esta suscripción?")) {
+      try {
+        const suscripcionAEliminar = suscripciones.find(s => s.ID === id);
+        const nuevasSuscripciones = suscripciones.filter(s => s.ID !== id);
+        
+        localStorage.setItem("suscripciones", JSON.stringify(nuevasSuscripciones));
+        setSuscripciones(nuevasSuscripciones);
+        
+        if (suscripcionAEliminar) {
+          const usuariosActuales = JSON.parse(localStorage.getItem('users')) || [];
+          const usuarioIndex = usuariosActuales.findIndex(u => u.id === suscripcionAEliminar.ID_USUARIO);
+          
+          if (usuarioIndex !== -1) {
+            const usuarioActualizado = { ...usuariosActuales[usuarioIndex] };
+            
+            if (usuarioActualizado.suscripciones) {
+              usuarioActualizado.suscripciones = usuarioActualizado.suscripciones.filter(
+                s => s.ID !== id
+              );
+              
+              usuariosActuales[usuarioIndex] = usuarioActualizado;
+              localStorage.setItem('users', JSON.stringify(usuariosActuales));
+              setUsuarios(usuariosActuales);
+            }
+          }
+        }
+        
+        setSuccess("Suscripción eliminada correctamente");
+        setTimeout(() => setSuccess(null), 3000);
+      } catch (error) {
+        setError("Error al eliminar la suscripción");
+        console.error(error);
+      }
+    }
   };
 
   const resetFormulario = () => {
@@ -148,13 +235,23 @@ const Suscripciones = () => {
     });
   };
 
+  const suscripcionesFiltradas = suscripciones.filter((s) => {
+    const tipoServicio = obtenerTipoServicio(s.ID_SERVICIO);
+    const fechaMatch = filtroFecha ? s.Fecha_venc.startsWith(filtroFecha) : true;
+    return (
+      (!filtroEstado || s.Estado === filtroEstado) &&
+      (!filtroTipo || tipoServicio === filtroTipo) &&
+      fechaMatch
+    );
+  });
+
   return (
     <div className="suscripciones-container">
-      {error && <div className="error-message">{error}</div>}
+      {error && <Alert variant="danger" onClose={() => setError(null)} dismissible>{error}</Alert>}
+      {success && <Alert variant="success" onClose={() => setSuccess(null)} dismissible>{success}</Alert>}
       
       <div className="suscripciones-header">
         <h2>Gestión de Suscripciones</h2>
-        
       </div>
 
       <div className="filtros">
@@ -206,15 +303,18 @@ const Suscripciones = () => {
             <tr key={s.ID}>
               <td>{s.ID}</td>
               <td>
-                <span className={`badge badge-${s.Estado.toLowerCase()}`}>
+                <Badge bg={
+                  s.Estado === 'Activa' ? 'success' : 
+                  s.Estado === 'Vencida' ? 'warning' : 'secondary'
+                }>
                   {s.Estado}
-                </span>
+                </Badge>
               </td>
               <td>{s.Fecha_Inicio}</td>
               <td>{s.Fecha_venc}</td>
               <td>{obtenerNombreUsuario(s.ID_USUARIO)}</td>
               <td>
-              {servicios.find(serv => serv.ID === s.ID_SERVICIO)?.Nombre || s.ID_SERVICIO}
+                {servicios.find(serv => serv.ID === s.ID_SERVICIO)?.Nombre || s.ID_SERVICIO}
               </td>
               <td>{obtenerTipoServicio(s.ID_SERVICIO)}</td>
               {user && (
