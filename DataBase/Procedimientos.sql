@@ -1,4 +1,9 @@
 --PROCEDIMIENTO UTILIZADO PARA REGISTRAR USUARIOS NUEVOS
+BEGIN
+        sp_register_new_user('Daniel', 'Guzman', 'DAG@gmail.com', 'DAGS', 'DAGSXPASS',1, 55871751, 1, 1);
+END;
+/
+
 CREATE OR REPLACE PROCEDURE sp_register_new_user(
     p_nombre IN VARCHAR2,
     p_apellido IN VARCHAR2,
@@ -52,7 +57,7 @@ BEGIN
 
     -- Insertar en la tabla INFO_USUARIO
     INSERT INTO INFO_USUARIO (id, correo, nombre_usuario, user_password, verificado, id_telefono, id_pais)
-    VALUES (info_usuario_seq.NEXTVAL, p_correo, p_nombre_usuario, p_user_password, p_verificado,
+    VALUES (info_usuario_seq.NEXTVAL, p_correo, p_nombre_usuario, p_user_password, 0,
             telefono_seq.CURRVAL, p_id_pais);
 
     -- Insertar en la tabla USUARIO
