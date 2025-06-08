@@ -234,6 +234,82 @@ BEGIN
 END;
 /
 
+--PROCEDIMIENTO PARA ACTUALIZAR INFORMACION DE TIPO DE SERVICIO Y SERVICIO
+/*
+Este procedimiento de actualizacion se puede utilizar de 3 maneras:
+1. Actualizar solo el servicio(precio_suscripcion, id_tiempo_servicio)
+2. Actualizar solo el tipo de servicio(nombre, descripccion, id_categoria_servicio)
+3. Actualizar ambos (servicio y tipo de servicio)
+*/
+CREATE OR REPLACE PROCEDURE sp_update_service_info(
+    p_id_servicio IN NUMBER,               -- ID del servicio específico a editar
+    p_nombre IN VARCHAR2 DEFAULT NULL,
+    p_descripccion IN VARCHAR2 DEFAULT NULL,
+    p_id_categoria_servicio IN NUMBER DEFAULT NULL,
+    p_precio_suscripcion IN NUMBER DEFAULT NULL,
+    p_id_tiempo_servicio IN NUMBER DEFAULT NULL
+) AS
+    v_id_tipo_servicio NUMBER;
+    v_tipo_servicio_count NUMBER;
+    v_categoria_servicio_count NUMBER;
+    v_servicio_count NUMBER;
+    v_nombre_actual VARCHAR2(255);
+    v_descripccion_actual VARCHAR2(500);
+    v_id_categoria_actual NUMBER;
+    v_precio_actual NUMBER;
+    v_id_tiempo_actual NUMBER;
+    e_servicio_not_exists EXCEPTION;
+    e_tipo_servicio_not_exists EXCEPTION;
+    e_categoria_servicio_not_exists EXCEPTION;
+BEGIN
+    -- Validar que el servicio exista y obtener su tipo de servicio actual
+    SELECT COUNT(*), MAX(id_tipo_servicio), MAX(precio_suscripcion), MAX(id_tiempo_servicio)
+    INTO v_servicio_count, v_id_tipo_servicio, v_precio_actual, v_id_tiempo_actual
+    FROM SERVICIO
+    WHERE id = p_id_servicio;
+    
+    IF v_servicio_count = 0 THEN
+        RAISE e_servicio_not_exists;
+    END IF;
+    
+    -- Obtener los valores actuales del tipo de servicio
+    SELECT COUNT(*), MAX(nombre), MAX(descripccion), MAX(id_categioria_servicio)
+    INTO v_tipo_servicio_count, v_nombre_actual, v_descripccion_actual, v_id_categoria_actual
+    FROM TIPO_SERVICIO
+    WHERE id = v_id_tipo_servicio;
+    
+    IF v_tipo_servicio_count = 0 THEN
+        RAISE e_tipo_servicio_not_exists;
+    END IF;
+    
+    -- Validar la categoría de servicio si se proporciona
+    IF p_id_categoria_servicio IS NOT NULL THEN
+        SELECT COUNT(*) INTO v_categoria_servicio_count
+        FROM CATEGORIA_SERVICIO
+        WHERE id = p_id_categoria_servicio;
+
+        IF v_categoria_servicio_count = 0 THEN
+            RAISE e_categoria_servicio_not_exists;
+        END IF;
+    END IF;
+    
+    -- Actualizar el tipo de servicio con valores actuales si no se proporcionan nuevos
+    UPDATE TIPO_SERVICIO 
+    SET nombre = COALESCE(p_nombre, v_nombre_actual),
+        descripccion = COALESCE(p_descripccion, v_descripccion_actual),
+        id_categioria_servicio = COALESCE(p_id_categoria_servicio, v_id_categoria_actual)
+    WHERE id = v_id_tipo_servicio;
+    
+    -- Actualizar el servicio específico con valores actuales si no se proporcionan nuevos
+    UPDATE SERVICIO 
+    SET precio_suscripcion = COALESCE(p_precio_suscripcion, v_precio_actual),
+        id_tiempo_servicio = COALESCE(p_id_tiempo_servicio, v_id_tiempo_actual)
+    WHERE id = p_id_servicio;
+    
+    COMMIT;
+END;
+/
+
 
 --PROCEDIMIENTO PARA ACTIVAR O DESACTIVAR UN USUARIO(1 = activo, 0 = inactivo)
 CREATE OR REPLACE PROCEDURE sp_toggle_user_status(
@@ -284,6 +360,7 @@ BEGIN
 END;
 /
 
+/*
 BEGIN
     sp_register_new_TypeService('Github Pro', 'Servicio Premium de github', 5);
 END;
@@ -293,3 +370,35 @@ BEGIN
     sp_register_new_service(19.99, 1, 6);
 END;
 /
+*/
+/*
+BEGIN
+    sp_update_service_info(
+        p_id_servicio => 12,
+        p_nombre => 'GitHub Enterprise',
+        p_descripccion => 'Servicio empresarial de GitHub',
+        p_id_categoria_servicio => 6,
+        p_precio_suscripcion => 49.99,
+        p_id_tiempo_servicio => 4
+    );
+END;
+/
+BEGIN
+    sp_update_service_info(
+        p_id_servicio => 12,
+        p_precio_suscripcion => 29.99
+    );
+END;
+/
+
+-- Ejemplo 2: Actualizar información del tipo de servicio asociado
+BEGIN
+    sp_update_service_info(
+        p_id_servicio => 12,
+        p_nombre => 'GitHub Enterprise',
+        p_descripccion => 'Servicio empresarial de GitHub',
+        p_id_categoria_servicio => 6
+    );
+END;
+/
+*/
