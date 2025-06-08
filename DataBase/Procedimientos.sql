@@ -397,7 +397,7 @@ END;
 /
 
 
-
+/*
 BEGIN
     sp_register_new_TypeService('Github Pro', 'Servicio Premium de github', 5);
 END;
@@ -428,3 +428,4 @@ BEGIN
     );
 END;
 /
+*/
