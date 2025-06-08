@@ -5,7 +5,7 @@ CREATE OR REPLACE PROCEDURE sp_register_new_user(
     p_correo IN VARCHAR2,
     p_nombre_usuario IN VARCHAR2,
     p_user_password IN VARCHAR2,
-    p_verificado IN NUMBER,
+    p_verificado IN NUMBER DEFAULT 0,
     p_numero_telefono IN NUMBER,
     p_id_pais IN NUMBER,
     p_id_extension IN NUMBER,

@@ -22,7 +22,7 @@ CREATE TABLE INFO_USUARIO(
     correo VARCHAR(50) NOT NULL,
     nombre_usuario VARCHAR(20) NOT NULL,
     user_password VARCHAR2(100) NOT NULL,
-    verificado NUMBER(1) NOT NULL,
+    verificado NUMBER(1) DEFAULT 0 NOT NULL,
     id_telefono NUMBER NOT NULL REFERENCES TELEFONO(id),
     id_pais NUMBER NOT NULL REFERENCES PAIS(id)
 );
