@@ -1,8 +1,10 @@
 --PROCEDIMIENTO UTILIZADO PARA REGISTRAR USUARIOS NUEVOS
+/*
 BEGIN
         sp_register_new_user('Daniel', 'Guzman', 'DAG@gmail.com', 'DAGS', 'DAGSXPASS',1, 55871751, 1, 1);
 END;
 /
+*/
 
 CREATE OR REPLACE PROCEDURE sp_register_new_user(
     p_nombre IN VARCHAR2,
@@ -68,10 +70,93 @@ BEGIN
 END;
 /
 
+--PROCEDIMIENTO PARA REGISTRAR UN NUEVO TIPO DE SERVICIO
+CREATE OR REPLACE PROCEDURE sp_register_new_TypeService(
+    p_nombre IN VARCHAR2,
+    p_descripccion IN VARCHAR2,
+    p_id_categoria_servicio IN NUMBER
+) AS
+    v_tipo_servicio_count NUMBER;
+    e_tipo_servicio_exists EXCEPTION;
+    v_categoria_servicio_count NUMBER;
+    e_categoria_servicio_not_exists EXCEPTION;
+BEGIN
+    -- Validar que el tipo de servicio no exista
+    SELECT COUNT(*) INTO v_tipo_servicio_count
+    FROM TIPO_SERVICIO
+    WHERE nombre = p_nombre;
+
+    IF v_tipo_servicio_count > 0 THEN
+        RAISE e_tipo_servicio_exists;
+    END IF;
+    --Validar que la categoría de servicio exista
+    SELECT COUNT(*) INTO v_categoria_servicio_count
+    FROM CATEGORIA_SERVICIO
+    WHERE id = p_id_categoria_servicio;
+    IF v_categoria_servicio_count = 0 THEN
+        RAISE e_categoria_servicio_not_exists;
+    END IF;
+
+    -- Insertar en la tabla TIPO_SERVICIO
+    INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio)
+    VALUES (tipo_servicio_seq.NEXTVAL, p_nombre, p_descripccion, p_id_categoria_servicio);
+
+    COMMIT;
+END;
+/
+--PROCEDIMIENTO PARA REGISTRAR UN NUEVO SERVICIO
+CREATE OR REPLACE PROCEDURE sp_register_new_service(
+    p_precio_suscripcion IN NUMBER,
+    p_id_tiempo_servicio IN NUMBER,
+    p_id_tipo_servicio IN NUMBER
+) AS
+    v_servicio_count NUMBER;
+    e_servicio_exists EXCEPTION;
+    v_tiempo_servicio_count NUMBER;
+    e_tiempo_servicio_not_exists EXCEPTION;
+    v_tipo_servicio_count NUMBER;
+    e_tipo_servicio_not_exists EXCEPTION;
+BEGIN
+    -- Validar que el servicio no exista
+    SELECT COUNT(*) INTO v_servicio_count
+    FROM SERVICIO
+    WHERE precio_suscripcion = p_precio_suscripcion AND id_tiempo_servicio = p_id_tiempo_servicio AND id_tipo_servicio = p_id_tipo_servicio;
+
+    IF v_servicio_count > 0 THEN
+        RAISE e_servicio_exists;
+    END IF;
+
+    -- Validar que el tiempo de servicio exista
+    SELECT COUNT(*) INTO v_tiempo_servicio_count
+    FROM TIEMPO_SERVICIO
+    WHERE id = p_id_tiempo_servicio;
+
+    IF v_tiempo_servicio_count = 0 THEN
+        RAISE e_tiempo_servicio_not_exists;
+    END IF;
+
+    -- Validar que el tipo de servicio exista
+    SELECT COUNT(*) INTO v_tipo_servicio_count
+    FROM TIPO_SERVICIO
+    WHERE id = p_id_tipo_servicio;
+
+    IF v_tipo_servicio_count = 0 THEN
+        RAISE e_tipo_servicio_not_exists;
+    END IF;
+
+    -- Insertar en la tabla SERVICIO
+    INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio)
+    VALUES (servicio_seq.NEXTVAL, p_precio_suscripcion, p_id_tiempo_servicio, p_id_tipo_servicio);
+
+    COMMIT;
+END;
+/
+/*
 BEGIN
     sp_update_user_info(3,'Josue', 'Samayoa', 'jss@gmail.com', 'jsssamayoa', '123ss45hash', 1, 55871751, 1, 1);
 END;
 /
+*/
 
 --PROCEDIMIENTO PARA QUE EL ADMINISTRADOR Y EL USUARIO PUEDA ACTUALIZAR SU INFORMACION
 CREATE OR REPLACE PROCEDURE sp_update_user_info(
@@ -199,3 +284,12 @@ BEGIN
 END;
 /
 
+BEGIN
+    sp_register_new_TypeService('Github Pro', 'Servicio Premium de github', 5);
+END;
+/
+
+BEGIN
+    sp_register_new_service(19.99, 1, 6);
+END;
+/
