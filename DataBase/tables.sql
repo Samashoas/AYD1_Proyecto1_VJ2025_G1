@@ -70,7 +70,10 @@ CREATE TABLE SERVICIO(
     id NUMBER PRIMARY KEY,
     precio_suscripcion DECIMAL NOT NULL,
     id_tiempo_servicio NUMBER NOT NULL REFERENCES TIEMPO_SERVICIO(id),
-    id_tipo_servicio NUMBER NOT NULL REFERENCES TIPO_SERVICIO(id)
+    id_tipo_servicio NUMBER NOT NULL REFERENCES TIPO_SERVICIO(id),
+    habilitado NUMBER(1) DEFAULT 1 NOT NULL,
+    creation_date DATE DEFAULT SYSDATE,
+    update_date DATE DEFAULT SYSDATE
 );
 CREATE SEQUENCE servicio_seq START WITH 1 INCREMENT BY 1;
 --Se necesita crear una secuencia que empieze a partir del ultimo id de la tabla

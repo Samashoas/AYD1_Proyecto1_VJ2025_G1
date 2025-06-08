@@ -253,6 +253,7 @@ CREATE OR REPLACE PROCEDURE sp_update_service_info(
     v_tipo_servicio_count NUMBER;
     v_categoria_servicio_count NUMBER;
     v_servicio_count NUMBER;
+    v_servicio_habilitado NUMBER;
     v_nombre_actual VARCHAR2(255);
     v_descripccion_actual VARCHAR2(500);
     v_id_categoria_actual NUMBER;
@@ -261,7 +262,16 @@ CREATE OR REPLACE PROCEDURE sp_update_service_info(
     e_servicio_not_exists EXCEPTION;
     e_tipo_servicio_not_exists EXCEPTION;
     e_categoria_servicio_not_exists EXCEPTION;
+    e_servicio_deshabilitado EXCEPTION;
 BEGIN
+    -- Verificar si el servicio está habilitado(1 = habilitado, 0 = deshabilitado)
+    SELECT habilitado INTO v_servicio_habilitado
+    FROM SERVICIO
+    WHERE id = p_id_servicio;
+    IF v_servicio_habilitado = 0 THEN
+        RAISE e_servicio_deshabilitado;
+    END IF;
+
     -- Validar que el servicio exista y obtener su tipo de servicio actual
     SELECT COUNT(*), MAX(id_tipo_servicio), MAX(precio_suscripcion), MAX(id_tiempo_servicio)
     INTO v_servicio_count, v_id_tipo_servicio, v_precio_actual, v_id_tiempo_actual
@@ -360,7 +370,34 @@ BEGIN
 END;
 /
 
-/*
+--PROCEDIMIENTO PARA ELIMINAR UN SERVICIO (ES UN DELETE LOGICO, NO SE ELIMINA FISICAMENTE)
+CREATE OR REPLACE PROCEDURE sp_logic_delete_service(
+    p_id_servicio IN NUMBER,
+    p_habilitado IN NUMBER
+) AS
+    v_habilitado NUMBER;
+    e_servicio_not_exists EXCEPTION;
+BEGIN
+    -- Verifica si el servicio existe
+    SELECT COUNT(*)
+    INTO v_habilitado
+    FROM SERVICIO
+    WHERE id = p_id_servicio;
+
+    IF v_habilitado = 0 THEN
+        RAISE e_servicio_not_exists;
+    END IF;
+
+    -- Actualizar el estado del servicio
+    UPDATE SERVICIO SET habilitado = p_habilitado, update_date = SYSDATE
+    WHERE id = p_id_servicio;
+
+    COMMIT;
+END;
+/
+
+
+
 BEGIN
     sp_register_new_TypeService('Github Pro', 'Servicio Premium de github', 5);
 END;
@@ -370,8 +407,8 @@ BEGIN
     sp_register_new_service(19.99, 1, 6);
 END;
 /
-*/
-/*
+
+
 BEGIN
     sp_update_service_info(
         p_id_servicio => 12,
@@ -383,22 +420,11 @@ BEGIN
     );
 END;
 /
-BEGIN
-    sp_update_service_info(
-        p_id_servicio => 12,
-        p_precio_suscripcion => 29.99
-    );
-END;
-/
 
--- Ejemplo 2: Actualizar información del tipo de servicio asociado
 BEGIN
-    sp_update_service_info(
+    sp_logic_delete_service(
         p_id_servicio => 12,
-        p_nombre => 'GitHub Enterprise',
-        p_descripccion => 'Servicio empresarial de GitHub',
-        p_id_categoria_servicio => 6
+        p_habilitado => 0
     );
 END;
 /
-*/
