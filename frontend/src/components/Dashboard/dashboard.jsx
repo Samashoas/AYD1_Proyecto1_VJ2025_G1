@@ -62,7 +62,7 @@ function AdminPanel({ navigate }) {
 
         <button 
           className="btn btn-dark"
-          onClick={() => navigate('/panelControl')}
+          onClick={() => navigate('/panel-control')}
         >
           <i className="bi bi-speedometer2 me-2"></i>
           Panel de Control
@@ -88,7 +88,7 @@ function AdminPanel({ navigate }) {
   )
 }
 
-// Componente para el panel de usuario normal
+// Componente para el panel de usuario 
 function UserPanel({ navigate }) {
   return (
     <div className="user-panel">

@@ -9,6 +9,7 @@ import GestionUsers from './components/Dashboard/gestionUsers'
 import Suscripciones from './services/supscripciones' 
 import Servicios from './services/servicios'
 import UsuarioSus from './pages/usuariosus' 
+import Pcontrol from './pages/pcontrol' // Importar el componente de Panel de Control
 
 export default function App() {
   const { user, isAdmin } = useAuten()
@@ -46,6 +47,12 @@ export default function App() {
       element={
         user && !isAdmin() ? <UsuarioSus /> : <Navigate to="/login" />
       }
+      />
+      <Route 
+        path="/panel-control" 
+        element={
+          user && isAdmin() ? <Pcontrol /> : <Navigate to="/dashboard" />
+        }
       />
 
       <Route path="*" element={<Navigate to={user ? "/dashboard" : "/login"} />} />
