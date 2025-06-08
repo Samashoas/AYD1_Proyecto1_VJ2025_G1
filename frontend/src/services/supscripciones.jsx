@@ -3,18 +3,25 @@ import './supscripciones.css';
 import { useAuten } from '../components/FuncSistemas/Auten';
 
 const initData = () => {
+  // Solo inicializa si no existen los datos
   if (!localStorage.getItem("tiposServicios")) {
     const tipos = [
+
       { ID: 1, Nombre: "Streaming", Descripcion: "Plataformas de video" },
       { ID: 2, Nombre: "Almacenamiento", Descripcion: "Nube y backups" },
+      { ID: 3, Nombre: "Gaming", Descripcion: "Juegos en línea" },
+      { ID: 4, Nombre: "Música", Descripcion: "Plataformas de streaming musical" },
+      { ID: 5, Nombre: "Software", Descripcion: "Aplicaciones y herramientas digitales" },
+      { ID: 6, Nombre: "Educación", Descripcion: "Plataformas educativas en línea" },
+      { ID: 7, Nombre: "Productividad", Descripcion: "Herramientas de organización y trabajo" },
+      { ID: 8, Nombre: "VPN", Descripcion: "Servicios de red privada virtual" }
     ];
     localStorage.setItem("tiposServicios", JSON.stringify(tipos));
   }
 
   if (!localStorage.getItem("servicios")) {
     const servicios = [
-      { ID: 1, Precio: 20.99, Plan: "Premium", ID_TServicio: 1 },
-      { ID: 2, Precio: 10.5, Plan: "Básico", ID_TServicio: 2 },
+      
     ];
     localStorage.setItem("servicios", JSON.stringify(servicios));
   }
@@ -76,17 +83,19 @@ const Suscripciones = () => {
   };
 
   useEffect(() => {
-    initData();
-    setSuscripciones(JSON.parse(localStorage.getItem("suscripciones")) || []);
-    setServicios(JSON.parse(localStorage.getItem("servicios")) || []);
-    setTiposServicios(JSON.parse(localStorage.getItem("tiposServicios")) || []);
-    loadUsers();
-  }, [user]);
+  initData();
+  setSuscripciones(JSON.parse(localStorage.getItem("suscripciones")) || []);
+  setServicios(JSON.parse(localStorage.getItem("servicios")) || []);
+  setTiposServicios(JSON.parse(localStorage.getItem("tiposServicios")) || []);
+  loadUsers();
+}, [user]);
 
   const obtenerTipoServicio = (idServicio) => {
-    const servicio = servicios.find(s => s.ID === idServicio);
-    const tipo = tiposServicios.find(t => t.ID === servicio?.ID_TServicio);
-    return tipo?.Nombre || "Desconocido";
+  const servicio = servicios.find(s => s.ID === idServicio);
+  if (!servicio) return "Desconocido";
+  
+  const tipo = tiposServicios.find(t => t.ID === servicio.ID_TServicio);
+  return tipo?.Nombre || "Desconocido";
   };
 
   const obtenerNombreUsuario = (idUsuario) => {
@@ -205,7 +214,9 @@ const Suscripciones = () => {
               <td>{s.Fecha_Inicio}</td>
               <td>{s.Fecha_venc}</td>
               <td>{obtenerNombreUsuario(s.ID_USUARIO)}</td>
-              <td>{s.ID_SERVICIO}</td>
+              <td>
+              {servicios.find(serv => serv.ID === s.ID_SERVICIO)?.Nombre || s.ID_SERVICIO}
+              </td>
               <td>{obtenerTipoServicio(s.ID_SERVICIO)}</td>
               {user && (
                 <td>
@@ -293,11 +304,14 @@ const Suscripciones = () => {
                 required
               >
                 <option value="">Seleccione</option>
-                {servicios.map((s) => (
-                  <option key={s.ID} value={s.ID}>
-                    {s.Plan} - ${s.Precio}
-                  </option>
-                ))}
+                {servicios.map((s) => {
+                  const tipoServicio = tiposServicios.find(t => t.ID === s.ID_TServicio);
+                  return (
+                    <option key={s.ID} value={s.ID}>
+                      {s.Nombre || s.Plan} - {tipoServicio?.Nombre || 'Sin tipo'} - ${s.Precio} ({s.Plan})
+                    </option>
+                  );
+                })}
               </select>
             </label>
 

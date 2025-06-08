@@ -6,7 +6,8 @@ import Dashboard from './components/Dashboard/dashboard'
 import Perfil from './components/FuncSistemas/perfil'
 import ContraOlvidada from './components/FuncSistemas/contraolvidada'
 import GestionUsers from './components/Dashboard/gestionUsers'
-import Suscripciones from './services/supscripciones' // <-- IMPORTADO
+import Suscripciones from './services/supscripciones' 
+import Servicios from './services/servicios'
 
 export default function App() {
   const { user, isAdmin } = useAuten()
@@ -31,6 +32,12 @@ export default function App() {
         path="/suscripciones" 
         element={
           user && isAdmin() ? <Suscripciones /> : <Navigate to="/dashboard" />
+        } 
+      />
+      <Route 
+        path="/servicios" 
+        element={
+          user && isAdmin() ? <Servicios /> : <Navigate to="/dashboard" />
         } 
       />
 

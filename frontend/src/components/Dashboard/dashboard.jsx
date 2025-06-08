@@ -54,7 +54,7 @@ function AdminPanel({ navigate }) {
 
         <button 
           className="btn btn-info"
-          onClick={() => navigate('/gestionServicios')}
+          onClick={() => navigate('/servicios')}
         >
           <i className="bi bi-box-seam me-2"></i>
           Servicios Disponibles
@@ -103,20 +103,49 @@ function UserPanel({ navigate }) {
           <i className="bi bi-person-fill me-2"></i>
           Mi Perfil
         </button>
+        
         <button
           className="btn btn-secondary"
           onClick={() => navigate('/my-settings')}
         >
           <i className="bi bi-sliders me-2"></i>
-          Mis Configuraciones
+          Notificaciones
         </button>
+        
         <button
           className="btn btn-success"
           onClick={() => navigate('/my-activity')}
         >
           <i className="bi bi-activity me-2"></i>
-          Mi Actividad
+          Seguimiento de gastos
         </button>
+        
+        <button
+          className="btn btn-info"
+          onClick={() => navigate('/explorar-servicios')}
+        >
+          <i className="bi bi-search me-2"></i>
+          Exploración y suscripción a servicios
+        </button>
+        
+        <button
+          className="btn btn-warning"
+          onClick={() => navigate('/mis-suscripciones')}
+        >
+          <i className="bi bi-card-checklist me-2"></i>
+          Gestión de suscripciones
+        </button>
+        
+        
+        
+        <button
+          className="btn btn-dark"
+          onClick={() => navigate('/metodos-pago')}
+        >
+          <i className="bi bi-credit-card me-2"></i>
+          Métodos de pago
+        </button>
+        
       </div>
     </div>
   )
