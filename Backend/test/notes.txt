@@ -1,7 +1,7 @@
 Funciones del sistema:
 
 Endpoints Registro de usuarios(?
-    /system/register (POST) Registro de usuarios (todos menos el admin) se deben registrar en la plataforma; datos personales.        
+    ✅ /api/register (POST) Registro de usuarios (todos menos el admin) se deben registrar en la plataforma; datos personales.        
         Datos seguros a pedir:
         Nombre (separar 2 nombres y 2 apellidos / o 1 y 1 si sólo tiene 2).
         Username (único)
@@ -10,13 +10,14 @@ Endpoints Registro de usuarios(?
         País de residencia.
         Número (extensión, número)
 
-    /system/email-conf (PUT) Verificación de correo (?
-        Con un botón cambiar el estado de verificado a no verificado
+    /api/email-conf (PUT) Verificación de correo (?
+        Con un botón cambiar el estado de verificado a no verificado.
+        Viendo como estaba el front, solamente ingresar el correo y al momento de darle verificar cambiar eso xd
 
 Endpoints Login
-    /system/Login: (POST)
+    /api/Login: (POST)
         Pedir Username y contraseña. Manejar Bearer token para mantener Id usuario (o username)
-    /system/reset-password: Recuperación de contraseña (POST para obtener el token, luego PUT?)
+    /api/reset-password: Recuperación de contraseña (POST para obtener el token, luego PUT?)
         Solicitar correo, mandar "un correo" y pedir la nueva contraseña 2 veces, entonces se actualiza.
         ** Esta sí consultarla para que todos estemos de acuerdo. 
 
@@ -27,29 +28,29 @@ Endpoints gestión de perfiles(?
 Funciones del administrador:
 
 Endpoint gestión de usuarios:
-    /admin/users (GET): Ver estado de los usuarios
-    /admin/users/{id} (PUT): Editar la info de los usuarios.
-    /admin/users/{id} (PUT): Pone la cuenta como "eliminada", la inhabilita sin borrar el registro.
+    /api/admin/users (GET): Ver estado de los usuarios
+    /api/admin/users/{id} (PUT): Editar la info de los usuarios.
+    /api/admin/users/{id} (PUT): Pone la cuenta como "eliminada", la inhabilita sin borrar el registro.
 
 Endpoints gestión de suscripciones:
-    /admin/subs (GET): Ver todas las subs de todos los usuarios.
-    /admin/subs/status/<string:status>           # Filtrar por estado
-    /admin/subs/service/<string:service_type>    # Filtrar por tipo de servicio
-    /admin/subs/date/<string:date>               # Filtrar por fecha
+    /api/admin/subs (GET): Ver todas las subs de todos los usuarios.
+    /api/admin/subs/status/<string:status>           # Filtrar por estado
+    /api/admin/subs/service/<string:service_type>    # Filtrar por tipo de servicio
+    /api/admin/subs/date/<string:date>               # Filtrar por fecha
 
 Endpoints gestión de servicios disponibles:
-    /admin/services (POST): Registrar un servicio con:
+    /api/admin/services (POST): Registrar un servicio con:
         Nombre
         Categoria
         Desc
         Precio
         Tipo de plan
     
-    /admin/services/{id} (PUT): Editar un servicio.
-    /admin/services/{id} (DELETE): Si se borra el registro, si no también con PUT
+    /api/admin/services/{id} (PUT): Editar un servicio.
+    /api/admin/services/{id} (DELETE): Si se borra el registro, si no también con PUT
 
 Panel de control:
-    _Investigar_: Números de usuarios, servicios más suscritos, ingresos por mes, suscripciones activas/inactivas
+    Librerías de python o grafana: Números de usuarios, servicios más suscritos, ingresos por mes, suscripciones activas/inactivas
 
 Reportes:
     Generar y descargar reportes:

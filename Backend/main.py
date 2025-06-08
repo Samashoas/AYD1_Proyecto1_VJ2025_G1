@@ -9,7 +9,7 @@ import cx_Oracle
 
 app = Flask(__name__)
 # Hay que cambiarlo para que se conecte a la base de datos Oracle, así todos tenemos la misma configuración
-app.config['SQLALCHEMY_DATABASE_URI'] = 'oracle+cx_oracle://user:password@host:port/dbname'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'oracle+cx_oracle://SYSTEM:1234@localhost:1521/?service_name=XE'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
@@ -77,3 +77,81 @@ class SUSCRIPCION(db.Model):
     USUARIO_id = db.Column(db.Integer, db.ForeignKey('USUARIO.id'), nullable=False)
     SERVICIO_id = db.Column(db.Integer, db.ForeignKey('SERVICIO.id'), nullable=False)
     METODO_PAGO_id = db.Column(db.Integer, db.ForeignKey('METODO_PAGO.id'), nullable=False)
+
+'''
+Funciones del sistema
+'''
+
+# Registro de un usuario
+@app.route('/api/register', methods=['POST'])
+def register():
+    data = request.json
+    required_fields = ['nombre_completo', 'nombre_usuario', 'correo', 'password', 
+                       'id_pais', 'numero', 'id_extension']
+    
+    for field in required_fields:
+        if field not in data:
+            return jsonify({'error': f'El campo {field} es requerido'}), 400
+    
+    # Separar nombre completo en nombre y apellido
+    nombres_apellidos = data['nombre_completo'].strip().split()
+    
+    if len(nombres_apellidos) >= 4:  # 2 nombres y 2 apellidos
+        nombre = ' '.join(nombres_apellidos[:2])
+        apellido = ' '.join(nombres_apellidos[2:])
+    elif len(nombres_apellidos) == 3:  # 1 nombre y 2 apellidos
+        nombre = nombres_apellidos[0]
+        apellido = ' '.join(nombres_apellidos[1:])
+    elif len(nombres_apellidos) == 2:  # 1 nombre y 1 apellido
+        nombre = nombres_apellidos[0]
+        apellido = nombres_apellidos[1]
+    else:
+        return jsonify({'error': 'El nombre completo debe tener al menos 2 palabras'}), 400
+    
+    hashed_password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
+    
+    try:
+        # Método 1: Usando el procedimiento almacenado
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.callproc('sp_register_new_user', [
+                nombre,
+                apellido,
+                data['correo'],
+                data['nombre_usuario'],
+                hashed_password,
+                0,  # verificado por defecto 0
+                data['numero'],
+                data['id_pais'],
+                data['id_extension'],
+                1   # habilitado por defecto 1
+            ])
+            conn.commit()
+            return jsonify({'message': 'Usuario registrado exitosamente'}), 201
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            
+            if error.code == 20001:  # Código personalizado para correo existente
+                return jsonify({'error': 'El correo electrónico ya está registrado'}), 400
+            elif error.code == 20002:  # Código personalizado para usuario existente
+                return jsonify({'error': 'El nombre de usuario ya está registrado'}), 400
+            elif error.code == 20003:  # Código personalizado para contraseña inválida
+                return jsonify({'error': 'La contraseña no es válida'}), 400
+            else:
+                return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+        finally:
+            cursor.close()
+            conn.close()
+ 
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
+    app.run(debug=True)
