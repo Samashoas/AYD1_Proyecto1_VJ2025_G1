@@ -32,3 +32,4 @@ DROP PROCEDURE sp_register_new_user;
 DROP PROCEDURE sp_update_user_info;
 DROP PROCEDURE sp_toggle_user_status;
 DROP PROCEDURE sp_logic_delete_user;
+DROP PROCEDURE sp_register_new_service;

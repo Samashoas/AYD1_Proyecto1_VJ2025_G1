@@ -11,6 +11,47 @@ INSERT INTO EXTENSION (id, codigo, id_pais) VALUES (2, '+52', 2);
 INSERT INTO EXTENSION (id, codigo, id_pais) VALUES (3, '+502', 3);
 INSERT INTO EXTENSION (id, codigo, id_pais) VALUES (4, '+503', 4);
 INSERT INTO EXTENSION (id, codigo, id_pais) VALUES (5, '+34', 5);
+--TIEMPO_SERVICIO
+INSERT INTO TIEMPO_SERVICIO (id, nombre) VALUES (1, '1 MES');
+INSERT INTO TIEMPO_SERVICIO (id, nombre) VALUES (2, '3 MESES');
+INSERT INTO TIEMPO_SERVICIO (id, nombre) VALUES (3, '6 MESES');
+INSERT INTO TIEMPO_SERVICIO (id, nombre) VALUES (4, '1 AÑO');
+--CATEGORIA_SERVICIO
+INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (1, 'MÚSICA');
+INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (2, 'PELÍCULAS Y SERIES');
+INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (3, 'VIDEOJUEGOS');
+INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (4, 'APRENDIZAJE');
+INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (5, 'PRODUCTIVIDAD');
+INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (6, 'DESARROLLO');
+INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (7, 'SEGURIDAD');
+--TIPO_SERVICIO
+INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio) VALUES (tipo_servicio_seq.NEXTVAL, 'SPOTIFY', 'Servicio de música en streaming',1);
+INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio) VALUES (tipo_servicio_seq.NEXTVAL, 'NETFLIX', 'Servicio de streaming de películas y series',2);
+INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio) VALUES (tipo_servicio_seq.NEXTVAL, 'GAMEPASS', 'Servicio de suscripción de videojuegos',3);
+INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio) VALUES (tipo_servicio_seq.NEXTVAL, 'DISNEY+', 'Servicio de streaming de contenido de Disney',2);
+INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio) VALUES (tipo_servicio_seq.NEXTVAL, 'HBO MAX', 'Servicio de streaming de contenido de HBO',2);
+--SERVICIO
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 9.99, 1, 1);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 15.99, 2, 1);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 19.99, 3, 1);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 29.99, 4, 1);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 12.99, 1, 2);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 19.99, 2, 2);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 24.99, 3, 2);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 39.99, 4, 2);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 14.99, 1, 3);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 24.99, 2, 3);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 29.99, 3, 3);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 49.99, 4, 3);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 8.99, 1, 4);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 14.99, 2, 4);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 19.99, 3, 4);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 29.99, 3, 4);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 15.99, 1, 5);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 24.99, 2, 5);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 29.99, 3, 5);
+INSERT INTO SERVICIO (id, precio_suscripcion, id_tiempo_servicio, id_tipo_servicio) VALUES (servicio_seq.NEXTVAL, 49.99, 4, 5);
+COMMIT;
 --TELEFONO
 INSERT INTO TELEFONO (id, numero, id_extension) VALUES (telefono_seq.NEXTVAL, 1234567890, 1);
 INSERT INTO TELEFONO (id, numero, id_extension) VALUES (telefono_seq.NEXTVAL, 9876543210, 2);
