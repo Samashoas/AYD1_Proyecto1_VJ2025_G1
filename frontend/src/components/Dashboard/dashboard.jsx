@@ -30,11 +30,28 @@ export default function Dashboard() {
 
 // Componente para el panel de administrador
 function AdminPanel({ navigate }) {
+  const handleDescargarReportes = () => {
+    const archivos = [
+      { nombre: 'Suscripciones.pdf', alias: 'Suscripciones.pdf' },
+      { nombre: 'Categorias.pdf', alias: 'Categorias.pdf' },
+      { nombre: 'Ingresos.pdf', alias: 'Ingresos.pdf' },
+    ];
+
+    archivos.forEach((archivo) => {
+      const link = document.createElement('a');
+      link.href = `/pdfs/${archivo.nombre}`; // Ruta correcta dentro de "public/pdfs/"
+      link.download = archivo.alias;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
+  };
+
   return (
     <div className="admin-panel">
       <h2 className="mb-4">Panel de Administración</h2>
       <p className="text-muted mb-4">Tienes acceso completo al sistema</p>
-      
+
       <div className="d-flex flex-wrap gap-3">
         <button 
           className="btn btn-primary"
@@ -69,23 +86,15 @@ function AdminPanel({ navigate }) {
         </button>
 
         <button 
-          className="btn btn-primary"
-          onClick={() => navigate('/reports')}
-        >
-          <i className="bi bi-graph-up me-2"></i>
-          Ver Reportes
-        </button>
-
-        <button 
           className="btn btn-secondary"
-          onClick={() => navigate('/system-settings')}
+          onClick={handleDescargarReportes}
         >
           <i className="bi bi-gear-fill me-2"></i>
-          Configuración del Sistema
+          Generar Reporte
         </button>
       </div>
     </div>
-  )
+  );
 }
 
 // Componente para el panel de usuario 

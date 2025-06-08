@@ -48,7 +48,7 @@ export default function App() {
         user && !isAdmin() ? <UsuarioSus /> : <Navigate to="/login" />
       }
       />
-      <Route 
+      <Route
         path="/panel-control" 
         element={
           user && isAdmin() ? <Pcontrol /> : <Navigate to="/dashboard" />
