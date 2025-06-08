@@ -5,12 +5,15 @@ from flask_bcrypt import Bcrypt
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlalchemy.sql import func
+from datetime import datetime, timedelta
+import jwt
 import cx_Oracle
 
 app = Flask(__name__)
 # Hay que cambiarlo para que se conecte a la base de datos Oracle, así todos tenemos la misma configuración
 app.config['SQLALCHEMY_DATABASE_URI'] = 'oracle+cx_oracle://SYSTEM:1234@localhost:1521/?service_name=XE'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SECRET_KEY'] = 'clave_secreta_para_jwt'
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 
@@ -50,7 +53,7 @@ class USUARIO(db.Model):
     activo = db.Column(db.Integer, nullable=False)
     habilitado = db.Column(db.Integer, nullable=False, default=1)
     creation_date = db.Column(db.DateTime, default=func.sysdate())
-    last_update = db.Column(db.DateTime, default=func.sysdate(), onupdate=func.sysdate())
+    update_date = db.Column(db.DateTime, default=func.sysdate(), onupdate=func.sysdate())
 
 class METODO_PAGO(db.Model):
     __tablename__ = 'METODO_PAGO'
@@ -150,6 +153,73 @@ def register():
     except Exception as e:
         db.session.rollback()
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Login de un usuario, manejar con bearer token
+@app.route('/api/login', methods=['POST'])
+def login():
+    data = request.json
+    required_fields = ['correo', 'password']
+    
+    for field in required_fields:
+        if field not in data:
+            return jsonify({'error': f'El campo {field} es requerido'}), 400
+    
+    correo = data['correo']
+    user_password = data['password']
+    
+    try:
+        # Buscar al usuario por correo
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            return jsonify({'error': 'Credenciales inválidas'}), 401
+        
+        # Verificar contraseña
+        if not bcrypt.check_password_hash(info_usuario.user_password, user_password):
+            return jsonify({'error': 'Credenciales inválidas'}), 401
+        
+        # Obtener datos del usuario
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+        
+        # Verificar si el usuario está activo y habilitado
+        if usuario.activo == 0:
+            return jsonify({'error': 'Usuario inactivo'}), 403
+            
+        if usuario.habilitado == 0:
+            return jsonify({'error': 'Cuenta desactivada. Contacte al administrador'}), 403
+        
+        # Crear token JWT
+        token_payload = {
+            'user_id': usuario.id,
+            'username': info_usuario.nombre_usuario,
+            'email': info_usuario.correo,
+            'exp': datetime.utcnow() + timedelta(hours=24)  # Token válido por 24 horas
+        }
+        
+        token = jwt.encode(token_payload, app.config['SECRET_KEY'], algorithm='HS256')
+        
+        # Comprobar si es admin, consultar cuál usaremos como admin, admin@gmail es un ejemplo
+        is_admin = (correo == 'admin@gmail.com')
+        
+        return jsonify({
+            'message': 'Login exitoso',
+            'token': token,
+            'user': {
+                'id': usuario.id,
+                'nombre': usuario.nombre,
+                'apellido': usuario.apellido,
+                'email': info_usuario.correo,
+                'username': info_usuario.nombre_usuario,
+                'is_admin': is_admin
+            }
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
 
 if __name__ == '__main__':
     with app.app_context():
