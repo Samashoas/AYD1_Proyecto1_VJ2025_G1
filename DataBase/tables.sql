@@ -47,35 +47,18 @@ CREATE TABLE METODO_PAGO(
     nombre VARCHAR(15) NOT NULL
 );
 
-CREATE TABLE CATEGORIA_SERVICIO(
-    id NUMBER PRIMARY KEY,
-    nombre VARCHAR(20) NOT NULL
-);
-
-CREATE TABLE TIEMPO_SERVICIO(
-    id NUMBER PRIMARY KEY,
-    nombre VARCHAR(20) NOT NULL
-);
-
 CREATE TABLE TIPO_SERVICIO(
     id NUMBER PRIMARY KEY,
-    nombre VARCHAR(50) NOT NULL,
-    descripccion VARCHAR2(255) NOT NULL,
-    id_categioria_servicio NUMBER NOT NULL REFERENCES CATEGORIA_SERVICIO(id)
+    nombre VARCHAR(50) NOT NULL
 );
-CREATE SEQUENCE tipo_servicio_seq START WITH 1 INCREMENT BY 1;
 --Se necesita crear una secuencia que empieze a partir del ultimo id de la tabla
 
 CREATE TABLE SERVICIO(
     id NUMBER PRIMARY KEY,
     precio_suscripcion DECIMAL NOT NULL,
-    id_tiempo_servicio NUMBER NOT NULL REFERENCES TIEMPO_SERVICIO(id),
-    id_tipo_servicio NUMBER NOT NULL REFERENCES TIPO_SERVICIO(id),
-    habilitado NUMBER(1) DEFAULT 1 NOT NULL,
-    creation_date DATE DEFAULT SYSDATE,
-    update_date DATE DEFAULT SYSDATE
+    plan VARCHAR(20) NOT NULL,
+    TIPO_SERVICIO_id NUMBER NOT NULL REFERENCES TIPO_SERVICIO(id)
 );
-CREATE SEQUENCE servicio_seq START WITH 1 INCREMENT BY 1;
 --Se necesita crear una secuencia que empieze a partir del ultimo id de la tabla
 
 CREATE TABLE SUSCRIPCION(
