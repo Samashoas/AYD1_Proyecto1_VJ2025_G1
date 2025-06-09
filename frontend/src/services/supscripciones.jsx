@@ -98,6 +98,19 @@ const Suscripciones = () => {
     ID_METODO: 1,
   });
 
+  // Función para agregar notificación al usuario
+  const agregarNotificacion = (userId, asunto, mensaje) => {
+    const notificaciones = JSON.parse(localStorage.getItem(`notificaciones_${userId}`)) || [];
+    const nuevaNotificacion = {
+      id: Date.now(),
+      fecha: new Date().toISOString(),
+      asunto,
+      mensaje,
+      leida: false
+    };
+    localStorage.setItem(`notificaciones_${userId}`, JSON.stringify([...notificaciones, nuevaNotificacion]));
+  };
+
   const loadUsers = () => {
     try {
       const storedUsers = JSON.parse(localStorage.getItem('users')) || [];
@@ -124,9 +137,23 @@ const Suscripciones = () => {
     return tipo?.Nombre || "Desconocido";
   };
 
+  const obtenerNombreServicio = (idServicio) => {
+    const servicio = servicios.find(s => s.ID === idServicio);
+    return servicio ? `${servicio.Nombre} (${servicio.Plan})` : idServicio;
+  };
+
   const obtenerNombreUsuario = (idUsuario) => {
     const usuario = usuarios.find(u => u.id === idUsuario);
     return usuario ? `${usuario.name} (${usuario.email})` : idUsuario;
+  };
+
+  const obtenerMetodoPago = (idMetodo) => {
+    switch(idMetodo) {
+      case 1: return "Tarjeta de crédito/débito";
+      case 2: return "PayPal";
+      case 3: return "Transferencia bancaria";
+      default: return "Desconocido";
+    }
   };
 
   const actualizarSuscripcionesUsuario = (suscripcion) => {
@@ -158,22 +185,49 @@ const Suscripciones = () => {
     try {
       const nuevasSuscripciones = [...suscripciones];
       let suscripcionActualizada;
+      let accion = "";
       
       if (formulario.ID) {
         const index = nuevasSuscripciones.findIndex(s => s.ID === formulario.ID);
+        const suscripcionAnterior = nuevasSuscripciones[index];
         nuevasSuscripciones[index] = formulario;
         suscripcionActualizada = formulario;
+        accion = "actualizada";
+        
+        // Notificar al usuario si el estado cambió
+        if (suscripcionAnterior.Estado !== formulario.Estado) {
+          const servicio = obtenerNombreServicio(formulario.ID_SERVICIO);
+          const asunto = `Estado de suscripción cambiado a ${formulario.Estado}`;
+          const mensaje = `Tu suscripción a ${servicio} ha cambiado de estado de "${suscripcionAnterior.Estado}" a "${formulario.Estado}".\n\n` +
+            `Fecha de inicio: ${new Date(formulario.Fecha_Inicio).toLocaleDateString()}\n` +
+            `Fecha de vencimiento: ${new Date(formulario.Fecha_venc).toLocaleDateString()}\n` +
+            `Método de pago: ${obtenerMetodoPago(formulario.ID_METODO)}`;
+          
+          agregarNotificacion(formulario.ID_USUARIO, asunto, mensaje);
+        }
       } else {
         const nuevoID = suscripciones.length ? Math.max(...suscripciones.map(s => s.ID)) + 1 : 1;
         suscripcionActualizada = { ...formulario, ID: nuevoID };
         nuevasSuscripciones.push(suscripcionActualizada);
+        accion = "creada";
+        
+        // Notificar al usuario sobre la nueva suscripción
+        const servicio = obtenerNombreServicio(formulario.ID_SERVICIO);
+        const asunto = `Nueva suscripción a ${servicio}`;
+        const mensaje = `Se ha creado una nueva suscripción a ${servicio}.\n\n` +
+          `Estado: ${formulario.Estado}\n` +
+          `Fecha de inicio: ${new Date(formulario.Fecha_Inicio).toLocaleDateString()}\n` +
+          `Fecha de vencimiento: ${new Date(formulario.Fecha_venc).toLocaleDateString()}\n` +
+          `Método de pago: ${obtenerMetodoPago(formulario.ID_METODO)}`;
+        
+        agregarNotificacion(formulario.ID_USUARIO, asunto, mensaje);
       }
       
       localStorage.setItem("suscripciones", JSON.stringify(nuevasSuscripciones));
       setSuscripciones(nuevasSuscripciones);
       actualizarSuscripcionesUsuario(suscripcionActualizada);
       
-      setSuccess(formulario.ID ? "Suscripción actualizada correctamente" : "Suscripción creada correctamente");
+      setSuccess(`Suscripción ${accion} correctamente`);
       setTimeout(() => setSuccess(null), 3000);
       resetFormulario();
     } catch (error) {
@@ -212,6 +266,15 @@ const Suscripciones = () => {
               setUsuarios(usuariosActuales);
             }
           }
+          
+          // Notificar al usuario sobre la eliminación
+          const servicio = obtenerNombreServicio(suscripcionAEliminar.ID_SERVICIO);
+          const asunto = `Suscripción cancelada: ${servicio}`;
+          const mensaje = `Tu suscripción a ${servicio} ha sido cancelada.\n\n` +
+            `Fecha de cancelación: ${new Date().toLocaleDateString()}\n` +
+            `Si esto fue un error, por favor contacta al soporte técnico.`;
+          
+          agregarNotificacion(suscripcionAEliminar.ID_USUARIO, asunto, mensaje);
         }
         
         setSuccess("Suscripción eliminada correctamente");
@@ -411,6 +474,19 @@ const Suscripciones = () => {
                     </option>
                   );
                 })}
+              </select>
+            </label>
+
+            <label>
+              Método de pago:
+              <select
+                value={formulario.ID_METODO}
+                onChange={(e) => setFormulario({ ...formulario, ID_METODO: parseInt(e.target.value) })}
+                required
+              >
+                <option value={1}>Tarjeta de crédito/débito</option>
+                <option value={2}>PayPal</option>
+                <option value={3}>Transferencia bancaria</option>
               </select>
             </label>
 
