@@ -284,6 +284,108 @@ def verify_email():
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# Endpoint para solicitar recuperación de contraseña
+@app.route('/api/reset-password/request', methods=['POST'])
+def request_password_reset():
+    data = request.json
+    
+    if 'correo' not in data:
+        return jsonify({'error': 'El correo electrónico es requerido'}), 400
+        
+    correo = data['correo']
+    
+    try:
+        # Verificar que el correo existe en la base de datos
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            # Por seguridad, no revelamos si el correo existe o no
+            return jsonify({'message': 'Si el correo existe, recibirás instrucciones para restablecer tu contraseña'}), 200
+            
+        # Verificar si el usuario está activo y habilitado
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario or usuario.habilitado == 0:
+            # Por seguridad, damos el mismo mensaje aunque el usuario no exista o esté deshabilitado
+            return jsonify({'message': 'Si el correo existe, recibirás instrucciones para restablecer tu contraseña'}), 200
+            
+        # En un sistema real, aquí enviaríamos un correo con un token
+        # Para nuestra simulación, simplemente confirmamos que el correo existe y está listo para cambiar contraseña
+        
+        return jsonify({
+            'message': 'Correo verificado. Puedes proceder a establecer una nueva contraseña',
+            'email': correo,
+            'status': 'ready_for_reset'
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para establecer la nueva contraseña
+@app.route('/api/reset-password/confirm', methods=['PUT'])
+def confirm_password_reset():
+    data = request.json
+    
+    # Validar que todos los campos requeridos estén presentes
+    required_fields = ['correo', 'password', 'confirmPassword']
+    for field in required_fields:
+        if field not in data:
+            return jsonify({'error': f'El campo {field} es requerido'}), 400
+            
+    correo = data['correo']
+    password = data['password']
+    confirm_password = data['confirmPassword']
+    
+    # Verificar que las contraseñas coincidan
+    if password != confirm_password:
+        return jsonify({'error': 'Las contraseñas no coinciden'}), 400
+        
+    # Validar longitud mínima de contraseña
+    if len(password) < 8:
+        return jsonify({'error': 'La contraseña debe tener al menos 8 caracteres'}), 400
+    
+    try:
+        # Buscar al usuario por correo
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            return jsonify({'error': 'Correo no encontrado'}), 404
+            
+        # Verificar si el usuario está activo y habilitado
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+        if usuario.habilitado == 0:
+            return jsonify({'error': 'Esta cuenta está deshabilitada. Contacte al administrador'}), 403
+        
+        # Encriptar la nueva contraseña
+        hashed_password = bcrypt.generate_password_hash(password).decode('utf-8')
+        
+        # Actualizar la contraseña en la base de datos
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Actualizar solo el campo de contraseña
+            info_usuario.user_password = hashed_password
+            db.session.commit()
+            
+            return jsonify({'message': 'Contraseña actualizada exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
