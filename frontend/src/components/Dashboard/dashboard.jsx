@@ -115,7 +115,7 @@ function UserPanel({ navigate }) {
         
         <button
           className="btn btn-secondary"
-          onClick={() => navigate('/my-settings')}
+          onClick={() => navigate('/notificaciones')}
         >
           <i className="bi bi-sliders me-2"></i>
           Notificaciones
@@ -123,7 +123,7 @@ function UserPanel({ navigate }) {
         
         <button
           className="btn btn-success"
-          onClick={() => navigate('/my-activity')}
+          onClick={() => navigate('/seguimiento')}
         >
           <i className="bi bi-activity me-2"></i>
           Seguimiento de gastos
@@ -131,7 +131,7 @@ function UserPanel({ navigate }) {
         
         <button
           className="btn btn-info"
-          onClick={() => navigate('/explorar-servicios')}
+          onClick={() => navigate('/esuscripciones')}
         >
           <i className="bi bi-search me-2"></i>
           Exploración y suscripción a servicios
