@@ -17,6 +17,9 @@ app.config['SECRET_KEY'] = 'clave_secreta_para_jwt'
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 
+# Configurar CORS para permitir solicitudes desde tu frontend
+CORS(app)
+
 class PAIS(db.Model):
     __tablename__ = 'PAIS'
     id = db.Column(db.Integer, primary_key=True)
@@ -385,6 +388,34 @@ def confirm_password_reset():
             
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+
+'''
+Endpoints extras(?)
+'''
+# Endpoint para obtener países
+@app.route('/api/paises', methods=['GET'])
+def get_paises():
+    try:
+        paises = PAIS.query.all()
+        paises_list = [{'id': pais.id, 'nombre': pais.nombre} for pais in paises]
+        return jsonify(paises_list), 200
+    except Exception as e:
+        return jsonify({'error': f'Error obteniendo países: {str(e)}'}), 500
+
+# Endpoint para obtener extensiones telefónicas
+@app.route('/api/extensiones', methods=['GET'])
+def get_extensiones():
+    try:
+        extensiones = EXTENSION.query.all()
+        extensiones_list = [{
+            'id': ext.id, 
+            'codigo': ext.codigo, 
+            'id_pais': ext.id_pais
+        } for ext in extensiones]
+        return jsonify(extensiones_list), 200
+    except Exception as e:
+        return jsonify({'error': f'Error obteniendo extensiones: {str(e)}'}), 500
 
 if __name__ == '__main__':
     with app.app_context():
