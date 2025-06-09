@@ -123,7 +123,7 @@ function UserPanel({ navigate }) {
         
         <button
           className="btn btn-success"
-          onClick={() => navigate('/my-activity')}
+          onClick={() => navigate('/seguimiento')}
         >
           <i className="bi bi-activity me-2"></i>
           Seguimiento de gastos

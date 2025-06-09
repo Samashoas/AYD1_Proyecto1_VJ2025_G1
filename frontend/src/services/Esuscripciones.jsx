@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import '../vcss/Esupscripciones.css';
 import { useAuten } from '../components/FuncSistemas/Auten';
-import { Alert } from 'react-bootstrap';
+import { Alert, Badge } from 'react-bootstrap';
 
 const initData = () => {
-  // Inicializar tipos de servicios
   const usuarios = JSON.parse(localStorage.getItem('users')) || [];
   const usuariosActualizados = usuarios.map(usuario => ({
     ...usuario,
@@ -22,7 +21,9 @@ const Esuscripciones = () => {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [servicioSeleccionado, setServicioSeleccionado] = useState(null);
-  const [metodoPago, setMetodoPago] = useState(1);
+  const [metodoPago, setMetodoPago] = useState('cartera'); // 'cartera' o ID del método de pago
+  const [metodosPagoUsuario, setMetodosPagoUsuario] = useState([]);
+  const [saldoCartera, setSaldoCartera] = useState(0);
 
   useEffect(() => {
     initData();
@@ -37,7 +38,22 @@ const Esuscripciones = () => {
     }
   }, []);
 
-  // Función para agregar notificación al usuario
+  // Cargar métodos de pago y saldo del usuario cuando cambia
+  useEffect(() => {
+    if (user) {
+      // Cargar métodos de pago del usuario
+      const metodosGuardados = JSON.parse(localStorage.getItem(`metodosPago_${user.id}`)) || [];
+      setMetodosPagoUsuario(metodosGuardados);
+
+      // Cargar cartera del usuario
+      const carteraGuardada = JSON.parse(localStorage.getItem(`cartera_${user.id}`)) || {
+        saldo: 0,
+        fechaCreacion: new Date().toISOString()
+      };
+      setSaldoCartera(carteraGuardada.saldo);
+    }
+  }, [user]);
+
   const agregarNotificacion = (userId, asunto, mensaje) => {
     const notificaciones = JSON.parse(localStorage.getItem(`notificaciones_${userId}`)) || [];
     const nuevaNotificacion = {
@@ -68,6 +84,52 @@ const Esuscripciones = () => {
     return fecha.toISOString().split('T')[0];
   };
 
+  const procesarPago = (monto) => {
+    if (metodoPago === 'cartera') {
+      // Pago con cartera digital
+      if (saldoCartera < monto) {
+        setError('Saldo insuficiente en tu cartera digital');
+        return false;
+      }
+
+      // Actualizar saldo
+      const nuevoSaldo = saldoCartera - monto;
+      const carteraActualizada = { 
+        saldo: nuevoSaldo,
+        fechaCreacion: new Date().toISOString()
+      };
+      
+      localStorage.setItem(`cartera_${user.id}`, JSON.stringify(carteraActualizada));
+      setSaldoCartera(nuevoSaldo);
+
+      // Registrar transacción
+      const transacciones = JSON.parse(localStorage.getItem(`transacciones_${user.id}`)) || [];
+      const nuevaTransaccion = {
+        id: Date.now(),
+        fecha: new Date().toISOString(),
+        tipo: 'pago',
+        monto,
+        saldoAnterior: saldoCartera,
+        saldoNuevo: nuevoSaldo,
+        descripcion: `Pago por suscripción: $${monto.toFixed(2)}`
+      };
+
+      localStorage.setItem(`transacciones_${user.id}`, JSON.stringify([...transacciones, nuevaTransaccion]));
+      return true;
+    } else {
+      // Pago con método de pago registrado (simulado)
+      const metodo = metodosPagoUsuario.find(m => m.ID.toString() === metodoPago);
+      if (!metodo) {
+        setError('Método de pago no válido');
+        return false;
+      }
+      
+      // En una aplicación real, aquí se haría la conexión con la pasarela de pagos
+      // Simulamos que el pago fue exitoso
+      return true;
+    }
+  };
+
   const handleSuscribirse = () => {
     if (!user) {
       setError("Debes iniciar sesión para suscribirte");
@@ -82,7 +144,7 @@ const Esuscripciones = () => {
     try {
       const suscripciones = JSON.parse(localStorage.getItem("suscripciones")) || [];
       
-      // Verificar si ya existe una suscripción activa para este usuario y servicio
+      // Verificar si ya existe una suscripción activa
       const suscripcionExistente = suscripciones.find(s => 
         s.ID_USUARIO === user.id && 
         s.ID_SERVICIO === servicioSeleccionado.ID && 
@@ -94,6 +156,10 @@ const Esuscripciones = () => {
         return;
       }
 
+      // Procesar el pago
+      const pagoExitoso = procesarPago(servicioSeleccionado.Precio);
+      if (!pagoExitoso) return;
+
       // Crear nueva suscripción
       const nuevaSuscripcion = {
         ID: suscripciones.length ? Math.max(...suscripciones.map(s => s.ID)) + 1 : 1,
@@ -102,7 +168,7 @@ const Esuscripciones = () => {
         Fecha_venc: calcularFechaVencimiento(),
         ID_USUARIO: user.id,
         ID_SERVICIO: servicioSeleccionado.ID,
-        ID_METODO: metodoPago,
+        ID_METODO: metodoPago === 'cartera' ? 'cartera' : metodoPago,
       };
 
       // Guardar suscripción
@@ -124,12 +190,12 @@ const Esuscripciones = () => {
         localStorage.setItem('users', JSON.stringify(usuarios));
       }
 
-      // Crear notificación para el usuario
+      // Notificación
       const asunto = `Nueva suscripción a ${servicioSeleccionado.Nombre}`;
       const mensaje = `Te has suscrito exitosamente a ${servicioSeleccionado.Nombre} (${servicioSeleccionado.Plan}).\n\n` +
         `Fecha de inicio: ${new Date(nuevaSuscripcion.Fecha_Inicio).toLocaleDateString()}\n` +
         `Fecha de vencimiento: ${new Date(nuevaSuscripcion.Fecha_venc).toLocaleDateString()}\n` +
-        `Método de pago: ${obtenerMetodoPago(nuevaSuscripcion.ID_METODO)}\n\n` +
+        `Método de pago: ${metodoPago === 'cartera' ? 'Cartera digital' : 'Tarjeta terminada en ' + metodosPagoUsuario.find(m => m.ID.toString() === metodoPago)?.Numero?.slice(-4)}\n\n` +
         `¡Disfruta de tu suscripción!`;
       
       agregarNotificacion(user.id, asunto, mensaje);
@@ -143,13 +209,11 @@ const Esuscripciones = () => {
     }
   };
 
-  const obtenerMetodoPago = (idMetodo) => {
-    switch(idMetodo) {
-      case 1: return "Tarjeta de crédito/débito";
-      case 2: return "PayPal";
-      case 3: return "Transferencia bancaria";
-      default: return "Desconocido";
-    }
+  const obtenerNombreMetodoPago = (id) => {
+    if (id === 'cartera') return 'Cartera digital';
+    const metodo = metodosPagoUsuario.find(m => m.ID.toString() === id);
+    if (!metodo) return 'Método desconocido';
+    return `${metodo.Tipo === 'tarjeta' ? 'Tarjeta' : 'Efectivo'} - ${metodo.Nombre} ${metodo.Numero ? `(****${metodo.Numero.slice(-4)})` : ''}`;
   };
 
   return (
@@ -159,6 +223,11 @@ const Esuscripciones = () => {
       
       <div className="suscripciones-header">
         <h2>Explorar y Suscribirse a Servicios</h2>
+        {user && (
+          <div className="saldo-cartera">
+            <Badge bg="info">Saldo disponible: ${saldoCartera.toFixed(2)}</Badge>
+          </div>
+        )}
       </div>
 
       <div className="filtros">
@@ -226,38 +295,43 @@ const Esuscripciones = () => {
 
           <div className="metodo-pago">
             <h4>Método de pago</h4>
+            
             <label>
               <input
                 type="radio"
-                value={1}
-                checked={metodoPago === 1}
-                onChange={() => setMetodoPago(1)}
+                value="cartera"
+                checked={metodoPago === 'cartera'}
+                onChange={() => setMetodoPago('cartera')}
               />
-              Tarjeta de crédito/débito
+              Cartera digital (Saldo disponible: ${saldoCartera.toFixed(2)})
             </label>
-            <label>
-              <input
-                type="radio"
-                value={2}
-                checked={metodoPago === 2}
-                onChange={() => setMetodoPago(2)}
-              />
-              PayPal
-            </label>
-            <label>
-              <input
-                type="radio"
-                value={3}
-                checked={metodoPago === 3}
-                onChange={() => setMetodoPago(3)}
-              />
-              Transferencia bancaria
-            </label>
+            
+            {metodosPagoUsuario.map(metodo => (
+              <label key={metodo.ID}>
+                <input
+                  type="radio"
+                  value={metodo.ID}
+                  checked={metodoPago === metodo.ID.toString()}
+                  onChange={() => setMetodoPago(metodo.ID.toString())}
+                />
+                {metodo.Tipo === 'tarjeta' ? 
+                  `Tarjeta ${metodo.Nombre} (****${metodo.Numero.slice(-4)})` : 
+                  `Efectivo (${metodo.Nombre})`}
+              </label>
+            ))}
+            
+            {metodosPagoUsuario.length === 0 && (
+              <p className="text-muted">
+                No tienes métodos de pago registrados. 
+                <a href="/metodos-pago" style={{marginLeft: '5px'}}>Agregar método de pago</a>
+              </p>
+            )}
           </div>
 
           <button 
             className="btn-suscribirse"
             onClick={handleSuscribirse}
+            disabled={metodoPago !== 'cartera' && metodosPagoUsuario.length === 0}
           >
             Confirmar Suscripción
           </button>

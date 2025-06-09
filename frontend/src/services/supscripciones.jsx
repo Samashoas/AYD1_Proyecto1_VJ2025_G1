@@ -42,6 +42,40 @@ const initData = () => {
     localStorage.setItem("servicios", JSON.stringify(servicios));
   }
 
+  // Inicializar métodos de pago para usuarios de prueba
+  const usuarios = JSON.parse(localStorage.getItem('users')) || [];
+  usuarios.forEach(usuario => {
+    if (!localStorage.getItem(`metodosPago_${usuario.id}`)) {
+      const metodosPago = [
+        {
+          ID: 1,
+          Tipo: 'tarjeta',
+          Nombre: 'Visa',
+          Numero: '4111111111111111',
+          FechaVencimiento: '12/25',
+          CVV: '123'
+        },
+        {
+          ID: 2,
+          Tipo: 'tarjeta',
+          Nombre: 'Mastercard',
+          Numero: '5555555555554444',
+          FechaVencimiento: '06/24',
+          CVV: '456'
+        }
+      ];
+      localStorage.setItem(`metodosPago_${usuario.id}`, JSON.stringify(metodosPago));
+    }
+
+    if (!localStorage.getItem(`cartera_${usuario.id}`)) {
+      const cartera = {
+        saldo: 100.00, // Saldo inicial para pruebas
+        fechaCreacion: new Date().toISOString()
+      };
+      localStorage.setItem(`cartera_${usuario.id}`, JSON.stringify(cartera));
+    }
+  });
+
   // Inicializar suscripciones
   if (!localStorage.getItem("suscripciones")) {
     const suscripciones = [
@@ -52,7 +86,7 @@ const initData = () => {
         Fecha_venc: "2025-07-01",
         ID_USUARIO: 1,
         ID_SERVICIO: 1,
-        ID_METODO: 1,
+        ID_METODO: 'cartera',
       },
       {
         ID: 2,
@@ -61,14 +95,13 @@ const initData = () => {
         Fecha_venc: "2025-05-01",
         ID_USUARIO: 2,
         ID_SERVICIO: 2,
-        ID_METODO: 2,
+        ID_METODO: 1,
       },
     ];
     localStorage.setItem("suscripciones", JSON.stringify(suscripciones));
   }
 
   // Inicializar suscripciones en usuarios
-  const usuarios = JSON.parse(localStorage.getItem('users')) || [];
   const usuariosActualizados = usuarios.map(usuario => ({
     ...usuario,
     suscripciones: usuario.suscripciones || []
@@ -87,6 +120,8 @@ const Suscripciones = () => {
   const [filtroFecha, setFiltroFecha] = useState("");
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
+  const [metodosPagoUsuario, setMetodosPagoUsuario] = useState([]);
+  const [saldoCartera, setSaldoCartera] = useState(0);
 
   const [formulario, setFormulario] = useState({
     ID: null,
@@ -95,8 +130,22 @@ const Suscripciones = () => {
     Fecha_venc: '',
     ID_USUARIO: '',
     ID_SERVICIO: '',
-    ID_METODO: 1,
+    ID_METODO: 'cartera', // Cambiado para usar 'cartera' por defecto
   });
+
+  // Cargar métodos de pago y saldo del usuario seleccionado
+  useEffect(() => {
+    if (formulario.ID_USUARIO) {
+      const metodosGuardados = JSON.parse(localStorage.getItem(`metodosPago_${formulario.ID_USUARIO}`)) || [];
+      setMetodosPagoUsuario(metodosGuardados);
+
+      const carteraGuardada = JSON.parse(localStorage.getItem(`cartera_${formulario.ID_USUARIO}`)) || {
+        saldo: 0,
+        fechaCreacion: new Date().toISOString()
+      };
+      setSaldoCartera(carteraGuardada.saldo);
+    }
+  }, [formulario.ID_USUARIO]);
 
   // Función para agregar notificación al usuario
   const agregarNotificacion = (userId, asunto, mensaje) => {
@@ -148,11 +197,59 @@ const Suscripciones = () => {
   };
 
   const obtenerMetodoPago = (idMetodo) => {
-    switch(idMetodo) {
-      case 1: return "Tarjeta de crédito/débito";
-      case 2: return "PayPal";
-      case 3: return "Transferencia bancaria";
-      default: return "Desconocido";
+    if (idMetodo === 'cartera') return "Cartera digital";
+    
+    const metodo = metodosPagoUsuario.find(m => m.ID.toString() === idMetodo.toString());
+    if (!metodo) return "Desconocido";
+    
+    return metodo.Tipo === 'tarjeta' ? 
+      `Tarjeta ${metodo.Nombre} (****${metodo.Numero?.slice(-4) || '****'})` : 
+      `Efectivo (${metodo.Nombre})`;
+  };
+
+  const procesarPago = (monto, idUsuario) => {
+    if (formulario.ID_METODO === 'cartera') {
+      // Pago con cartera digital
+      if (saldoCartera < monto) {
+        setError('Saldo insuficiente en la cartera digital del usuario');
+        return false;
+      }
+
+      // Actualizar saldo
+      const nuevoSaldo = saldoCartera - monto;
+      const carteraActualizada = { 
+        saldo: nuevoSaldo,
+        fechaCreacion: new Date().toISOString()
+      };
+      
+      localStorage.setItem(`cartera_${idUsuario}`, JSON.stringify(carteraActualizada));
+      setSaldoCartera(nuevoSaldo);
+
+      // Registrar transacción
+      const transacciones = JSON.parse(localStorage.getItem(`transacciones_${idUsuario}`)) || [];
+      const nuevaTransaccion = {
+        id: Date.now(),
+        fecha: new Date().toISOString(),
+        tipo: 'pago',
+        monto,
+        saldoAnterior: saldoCartera,
+        saldoNuevo: nuevoSaldo,
+        descripcion: `Pago por suscripción: $${monto.toFixed(2)}`
+      };
+
+      localStorage.setItem(`transacciones_${idUsuario}`, JSON.stringify([...transacciones, nuevaTransaccion]));
+      return true;
+    } else {
+      // Pago con método de pago registrado (simulado)
+      const metodo = metodosPagoUsuario.find(m => m.ID.toString() === formulario.ID_METODO.toString());
+      if (!metodo) {
+        setError('Método de pago no válido');
+        return false;
+      }
+      
+      // En una aplicación real, aquí se haría la conexión con la pasarela de pagos
+      // Simulamos que el pago fue exitoso
+      return true;
     }
   };
 
@@ -183,6 +280,18 @@ const Suscripciones = () => {
 
   const handleGuardar = () => {
     try {
+      const servicioSeleccionado = servicios.find(s => s.ID === formulario.ID_SERVICIO);
+      if (!servicioSeleccionado) {
+        setError("Servicio no encontrado");
+        return;
+      }
+
+      // Si es una suscripción nueva o se está activando, procesar el pago
+      if ((!formulario.ID || formulario.Estado === "Activa") && formulario.Estado !== "Cancelada") {
+        const pagoExitoso = procesarPago(servicioSeleccionado.Precio, formulario.ID_USUARIO);
+        if (!pagoExitoso) return;
+      }
+
       const nuevasSuscripciones = [...suscripciones];
       let suscripcionActualizada;
       let accion = "";
@@ -218,7 +327,8 @@ const Suscripciones = () => {
           `Estado: ${formulario.Estado}\n` +
           `Fecha de inicio: ${new Date(formulario.Fecha_Inicio).toLocaleDateString()}\n` +
           `Fecha de vencimiento: ${new Date(formulario.Fecha_venc).toLocaleDateString()}\n` +
-          `Método de pago: ${obtenerMetodoPago(formulario.ID_METODO)}`;
+          `Método de pago: ${obtenerMetodoPago(formulario.ID_METODO)}\n` +
+          `Precio: $${servicioSeleccionado.Precio.toFixed(2)}`;
         
         agregarNotificacion(formulario.ID_USUARIO, asunto, mensaje);
       }
@@ -294,8 +404,10 @@ const Suscripciones = () => {
       Fecha_venc: '',
       ID_USUARIO: '',
       ID_SERVICIO: '',
-      ID_METODO: 1,
+      ID_METODO: 'cartera',
     });
+    setMetodosPagoUsuario([]);
+    setSaldoCartera(0);
   };
 
   const suscripcionesFiltradas = suscripciones.filter((s) => {
@@ -358,6 +470,7 @@ const Suscripciones = () => {
             <th>Usuario</th>
             <th>Servicio</th>
             <th>Tipo Servicio</th>
+            <th>Método Pago</th>
             {user && <th>Acciones</th>}
           </tr>
         </thead>
@@ -380,6 +493,7 @@ const Suscripciones = () => {
                 {servicios.find(serv => serv.ID === s.ID_SERVICIO)?.Nombre || s.ID_SERVICIO}
               </td>
               <td>{obtenerTipoServicio(s.ID_SERVICIO)}</td>
+              <td>{obtenerMetodoPago(s.ID_METODO)}</td>
               {user && (
                 <td>
                   <button className="btn-editar" onClick={() => handleEditar(s)}>
@@ -477,18 +591,40 @@ const Suscripciones = () => {
               </select>
             </label>
 
-            <label>
-              Método de pago:
-              <select
-                value={formulario.ID_METODO}
-                onChange={(e) => setFormulario({ ...formulario, ID_METODO: parseInt(e.target.value) })}
-                required
-              >
-                <option value={1}>Tarjeta de crédito/débito</option>
-                <option value={2}>PayPal</option>
-                <option value={3}>Transferencia bancaria</option>
-              </select>
-            </label>
+            {formulario.ID_USUARIO && (
+              <div className="metodo-pago-section">
+                <label>
+                  Método de pago:
+                  <div className="metodo-pago-options">
+                    <label>
+                      <input
+                        type="radio"
+                        name="metodoPago"
+                        value="cartera"
+                        checked={formulario.ID_METODO === 'cartera'}
+                        onChange={() => setFormulario({ ...formulario, ID_METODO: 'cartera' })}
+                      />
+                      Cartera digital (Saldo: ${saldoCartera.toFixed(2)})
+                    </label>
+                    
+                    {metodosPagoUsuario.map(metodo => (
+                      <label key={metodo.ID}>
+                        <input
+                          type="radio"
+                          name="metodoPago"
+                          value={metodo.ID}
+                          checked={formulario.ID_METODO === metodo.ID.toString()}
+                          onChange={() => setFormulario({ ...formulario, ID_METODO: metodo.ID.toString() })}
+                        />
+                        {metodo.Tipo === 'tarjeta' ? 
+                          `Tarjeta ${metodo.Nombre} (****${metodo.Numero?.slice(-4) || '****'})` : 
+                          `Efectivo (${metodo.Nombre})`}
+                      </label>
+                    ))}
+                  </div>
+                </label>
+              </div>
+            )}
 
             <button type="submit" className="nuevo-btn" style={{ marginTop: '10px' }}>
               {formulario.ID ? "Actualizar" : "Guardar"}
