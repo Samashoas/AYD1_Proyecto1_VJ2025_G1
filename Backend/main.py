@@ -900,6 +900,310 @@ def delete_user_logically(user_id):
         return jsonify({'error': f'Error al eliminar usuario: {str(e)}'}), 500
 
 '''
+Endpoints administrador - Gestión de servicios
+'''
+
+# Obtener todos los servicios disponibles
+@app.route('/api/admin/services', methods=['GET'])
+def get_all_services():
+    try:
+        # Verificar que sea admin
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        # Consultar servicios con sus relaciones
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    s.id,
+                    s.precio_suscripcion,
+                    s.habilitado,
+                    s.creation_date,
+                    s.update_date,
+                    ts.nombre AS tipo_servicio_nombre,
+                    ts.descripccion AS tipo_servicio_descripcion,
+                    ts.id AS tipo_servicio_id,
+                    cs.nombre AS categoria_nombre,
+                    cs.id AS categoria_id,
+                    tiempo.nombre AS tiempo_nombre,
+                    tiempo.id AS tiempo_id
+                FROM SERVICIO s
+                JOIN TIPO_SERVICIO ts ON s.id_tipo_servicio = ts.id
+                JOIN CATEGORIA_SERVICIO cs ON ts.id_categioria_servicio = cs.id
+                JOIN TIEMPO_SERVICIO tiempo ON s.id_tiempo_servicio = tiempo.id
+                ORDER BY s.creation_date DESC
+            """)
+            
+            columns = [col[0].lower() for col in cursor.description]
+            services = []
+            
+            for row in cursor.fetchall():
+                service_dict = dict(zip(columns, row))
+                services.append({
+                    'id': service_dict['id'],
+                    'precio': service_dict['precio_suscripcion'],
+                    'habilitado': bool(service_dict['habilitado']),
+                    'fecha_creacion': service_dict['creation_date'].isoformat() if service_dict['creation_date'] else None,
+                    'fecha_actualizacion': service_dict['update_date'].isoformat() if service_dict['update_date'] else None,
+                    'tipo_servicio': {
+                        'id': service_dict['tipo_servicio_id'],
+                        'nombre': service_dict['tipo_servicio_nombre'],
+                        'descripcion': service_dict['tipo_servicio_descripcion']
+                    },
+                    'categoria': {
+                        'id': service_dict['categoria_id'],
+                        'nombre': service_dict['categoria_nombre']
+                    },
+                    'tiempo': {
+                        'id': service_dict['tiempo_id'],
+                        'nombre': service_dict['tiempo_nombre']
+                    }
+                })
+            
+            return jsonify({
+                'services': services,
+                'total': len(services)
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener servicios: {str(e)}'}), 500
+
+# Obtener categorías de servicios
+@app.route('/api/admin/categories', methods=['GET'])
+def get_categories():
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("SELECT id, nombre FROM CATEGORIA_SERVICIO ORDER BY nombre")
+            
+            categories = []
+            for row in cursor.fetchall():
+                categories.append({
+                    'id': row[0],
+                    'nombre': row[1]
+                })
+            
+            return jsonify({'categories': categories}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener categorías: {str(e)}'}), 500
+
+# Obtener tiempos de servicio
+@app.route('/api/admin/service-times', methods=['GET'])
+def get_service_times():
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("SELECT id, nombre FROM TIEMPO_SERVICIO ORDER BY id")
+            
+            times = []
+            for row in cursor.fetchall():
+                times.append({
+                    'id': row[0],
+                    'nombre': row[1]
+                })
+            
+            return jsonify({'times': times}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener tiempos de servicio: {str(e)}'}), 500
+
+# Crear nuevo servicio
+@app.route('/api/admin/services', methods=['POST'])
+def create_service():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        data = request.json
+        required_fields = ['nombre', 'descripcion', 'precio', 'id_categoria', 'id_tiempo']
+        
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Campo {field} es requerido'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Primero crear el tipo de servicio
+            cursor.callproc('sp_register_new_TypeService', [
+                data['nombre'],
+                data['descripcion'], 
+                data['id_categoria']
+            ])
+            
+            # Obtener el ID del tipo de servicio recién creado
+            cursor.execute("SELECT tipo_servicio_seq.CURRVAL FROM dual")
+            tipo_servicio_id = cursor.fetchone()[0]
+            
+            # Luego crear el servicio
+            cursor.callproc('sp_register_new_service', [
+                float(data['precio']),
+                data['id_tiempo'],
+                tipo_servicio_id
+            ])
+            
+            conn.commit()
+            return jsonify({'message': 'Servicio creado exitosamente'}), 201
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al crear servicio: {str(e)}'}), 500
+
+# Obtener un servicio específico
+@app.route('/api/admin/services/<int:service_id>', methods=['GET'])
+def get_service_by_id(service_id):
+    try:
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    s.id,
+                    s.precio_suscripcion,
+                    s.habilitado,
+                    s.id_tiempo_servicio,
+                    s.id_tipo_servicio,
+                    ts.nombre AS tipo_servicio_nombre,
+                    ts.descripccion AS tipo_servicio_descripcion,
+                    ts.id_categioria_servicio
+                FROM SERVICIO s
+                JOIN TIPO_SERVICIO ts ON s.id_tipo_servicio = ts.id
+                WHERE s.id = :service_id
+            """, {'service_id': service_id})
+            
+            row = cursor.fetchone()
+            if not row:
+                return jsonify({'error': 'Servicio no encontrado'}), 404
+            
+            columns = [col[0].lower() for col in cursor.description]
+            service_dict = dict(zip(columns, row))
+            
+            service_data = {
+                'id': service_dict['id'],
+                'precio': service_dict['precio_suscripcion'],
+                'habilitado': bool(service_dict['habilitado']),
+                'id_tiempo': service_dict['id_tiempo_servicio'],
+                'id_tipo_servicio': service_dict['id_tipo_servicio'],
+                'nombre': service_dict['tipo_servicio_nombre'],
+                'descripcion': service_dict['tipo_servicio_descripcion'],
+                'id_categoria': service_dict['id_categioria_servicio']
+            }
+            
+            return jsonify({'service': service_data}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener servicio: {str(e)}'}), 500
+
+# Actualizar servicio
+@app.route('/api/admin/services/<int:service_id>', methods=['PUT'])
+def update_service(service_id):
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        data = request.json
+        required_fields = ['nombre', 'descripcion', 'precio', 'id_categoria', 'id_tiempo']
+        
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Campo {field} es requerido'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Usar el procedimiento de actualización
+            cursor.callproc('sp_update_service_info', [
+                service_id,
+                data['nombre'],
+                data['descripcion'],
+                data['id_categoria'],
+                float(data['precio']),
+                data['id_tiempo']
+            ])
+            
+            conn.commit()
+            return jsonify({'message': 'Servicio actualizado exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al actualizar servicio: {str(e)}'}), 500
+
+# Eliminar servicio (lógicamente)
+@app.route('/api/admin/services/<int:service_id>/delete', methods=['PUT'])
+def delete_service_logically(service_id):
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.callproc('sp_logic_delete_service', [service_id, 0])  # 0 = deshabilitado
+            conn.commit()
+            
+            return jsonify({'message': 'Servicio eliminado exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al eliminar servicio: {str(e)}'}), 500
+
+'''
 Endpoints extras(?)
 '''
 # Endpoint para obtener países
