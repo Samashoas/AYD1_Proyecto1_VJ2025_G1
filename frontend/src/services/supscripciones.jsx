@@ -1,317 +1,639 @@
-import React, { useState, useEffect } from 'react';
-import { Table, Select, Button, Space, Tag, Modal, Form, Input, message, Popconfirm } from 'antd';
-import moment from 'moment';
+import React, { useEffect, useState } from 'react';
+import '../vcss/supscripciones.css';
+import { useAuten } from '../components/FuncSistemas/Auten';
+import { Alert, Badge } from 'react-bootstrap';
 
-const { Column } = Table;
-const { Option } = Select;
-const { TextArea } = Input;
+const initData = () => {
+  // Inicializar tipos de servicios
+  if (!localStorage.getItem("tiposServicios")) {
+    const tipos = [
+      { ID: 1, Nombre: "Streaming", Descripcion: "Plataformas de video" },
+      { ID: 2, Nombre: "Almacenamiento", Descripcion: "Nube y backups" },
+      { ID: 3, Nombre: "Gaming", Descripcion: "Juegos en línea" },
+      { ID: 4, Nombre: "Música", Descripcion: "Plataformas de streaming musical" },
+      { ID: 5, Nombre: "Software", Descripcion: "Aplicaciones y herramientas digitales" },
+      { ID: 6, Nombre: "Educación", Descripcion: "Plataformas educativas en línea" },
+      { ID: 7, Nombre: "Productividad", Descripcion: "Herramientas de organización y trabajo" },
+      { ID: 8, Nombre: "VPN", Descripcion: "Servicios de red privada virtual" }
+    ];
+    localStorage.setItem("tiposServicios", JSON.stringify(tipos));
+  }
 
-const Subscriptiones = () => {
-  const [subscriptions, setSubscriptions] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [currentSubscription, setCurrentSubscription] = useState(null);
-  const [form] = Form.useForm();
+  // Inicializar servicios
+  if (!localStorage.getItem("servicios")) {
+    const servicios = [
+      {
+        ID: 1,
+        Nombre: "Netflix",
+        Plan: "Premium",
+        Precio: 15.99,
+        ID_TServicio: 1,
+        Descripcion: "Streaming de películas y series"
+      },
+      {
+        ID: 2,
+        Nombre: "Google Drive",
+        Plan: "200GB",
+        Precio: 2.99,
+        ID_TServicio: 2,
+        Descripcion: "Almacenamiento en la nube"
+      }
+    ];
+    localStorage.setItem("servicios", JSON.stringify(servicios));
+  }
 
-  // Datos mock para métodos, servicios y usuarios (en una app real vendrían de APIs)
-  const [methods] = useState([
-    { id: 1, nombre: 'Tarjeta de crédito' },
-    { id: 2, nombre: 'PayPal' },
-    { id: 3, nombre: 'Transferencia bancaria' }
-  ]);
-
-  const [services] = useState([
-    { id: 1, nombre: 'Premium', precio: 9.99 },
-    { id: 2, nombre: 'Básico', precio: 4.99 },
-    { id: 3, nombre: 'Gratis', precio: 0 }
-  ]);
-
-  const [users] = useState([
-    { id: 1, nombre: 'Usuario 1', email: 'usuario1@example.com' },
-    { id: 2, nombre: 'Usuario 2', email: 'usuario2@example.com' },
-    { id: 3, nombre: 'Usuario 3', email: 'usuario3@example.com' }
-  ]);
-
-  // Cargar datos del localStorage al iniciar
-  useEffect(() => {
-    loadSubscriptions();
-  }, []);
-
-  const loadSubscriptions = () => {
-    setLoading(true);
-    const storedSubscriptions = localStorage.getItem('subscriptions');
-    if (storedSubscriptions) {
-      setSubscriptions(JSON.parse(storedSubscriptions));
+  // Inicializar métodos de pago para usuarios de prueba
+  const usuarios = JSON.parse(localStorage.getItem('users')) || [];
+  usuarios.forEach(usuario => {
+    if (!localStorage.getItem(`metodosPago_${usuario.id}`)) {
+      const metodosPago = [
+        {
+          ID: 1,
+          Tipo: 'tarjeta',
+          Nombre: 'Visa',
+          Numero: '4111111111111111',
+          FechaVencimiento: '12/25',
+          CVV: '123'
+        },
+        {
+          ID: 2,
+          Tipo: 'tarjeta',
+          Nombre: 'Mastercard',
+          Numero: '5555555555554444',
+          FechaVencimiento: '06/24',
+          CVV: '456'
+        }
+      ];
+      localStorage.setItem(`metodosPago_${usuario.id}`, JSON.stringify(metodosPago));
     }
-    setLoading(false);
-  };
 
-  const saveSubscriptions = (data) => {
-    localStorage.setItem('subscriptions', JSON.stringify(data));
-    setSubscriptions(data);
-  };
-
-  const showAddModal = () => {
-    setCurrentSubscription(null);
-    form.resetFields();
-    setIsModalVisible(true);
-  };
-
-  const showEditModal = (record) => {
-    setCurrentSubscription(record);
-    form.setFieldsValue({
-      ...record,
-      fecha_inicio: moment(record.fecha_inicio),
-      fecha_fin: moment(record.fecha_fin)
-    });
-    setIsModalVisible(true);
-  };
-
-  const handleCancel = () => {
-    setIsModalVisible(false);
-  };
-
-  const handleSubmit = () => {
-    form.validateFields().then(values => {
-      const subscriptionData = {
-        ...values,
-        fecha_inicio: values.fecha_inicio.format('YYYY-MM-DD'),
-        fecha_fin: values.fecha_fin.format('YYYY-MM-DD'),
-        estado: values.estado || false
+    if (!localStorage.getItem(`cartera_${usuario.id}`)) {
+      const cartera = {
+        saldo: 100.00, // Saldo inicial para pruebas
+        fechaCreacion: new Date().toISOString()
       };
+      localStorage.setItem(`cartera_${usuario.id}`, JSON.stringify(cartera));
+    }
+  });
 
-      let updatedSubscriptions = [...subscriptions];
-      
-      if (currentSubscription) {
-        // Editar suscripción existente
-        subscriptionData.id = currentSubscription.id;
-        const index = updatedSubscriptions.findIndex(s => s.id === currentSubscription.id);
-        updatedSubscriptions[index] = subscriptionData;
-        message.success('Suscripción actualizada correctamente');
-      } else {
-        // Agregar nueva suscripción
-        subscriptionData.id = subscriptions.length > 0 
-          ? Math.max(...subscriptions.map(s => s.id)) + 1 
-          : 1;
-        updatedSubscriptions.push(subscriptionData);
-        message.success('Suscripción creada correctamente');
+  // Inicializar suscripciones
+  if (!localStorage.getItem("suscripciones")) {
+    const suscripciones = [
+      {
+        ID: 1,
+        Estado: "Activa",
+        Fecha_Inicio: "2025-06-01",
+        Fecha_venc: "2025-07-01",
+        ID_USUARIO: 1,
+        ID_SERVICIO: 1,
+        ID_METODO: 'cartera',
+      },
+      {
+        ID: 2,
+        Estado: "Vencida",
+        Fecha_Inicio: "2025-04-01",
+        Fecha_venc: "2025-05-01",
+        ID_USUARIO: 2,
+        ID_SERVICIO: 2,
+        ID_METODO: 1,
+      },
+    ];
+    localStorage.setItem("suscripciones", JSON.stringify(suscripciones));
+  }
+
+  // Inicializar suscripciones en usuarios
+  const usuariosActualizados = usuarios.map(usuario => ({
+    ...usuario,
+    suscripciones: usuario.suscripciones || []
+  }));
+  localStorage.setItem('users', JSON.stringify(usuariosActualizados));
+};
+
+const Suscripciones = () => {
+  const { user } = useAuten();
+  const [suscripciones, setSuscripciones] = useState([]);
+  const [servicios, setServicios] = useState([]);
+  const [tiposServicios, setTiposServicios] = useState([]);
+  const [usuarios, setUsuarios] = useState([]);
+  const [filtroEstado, setFiltroEstado] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState("");
+  const [filtroFecha, setFiltroFecha] = useState("");
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
+  const [metodosPagoUsuario, setMetodosPagoUsuario] = useState([]);
+  const [saldoCartera, setSaldoCartera] = useState(0);
+
+  const [formulario, setFormulario] = useState({
+    ID: null,
+    Estado: '',
+    Fecha_Inicio: '',
+    Fecha_venc: '',
+    ID_USUARIO: '',
+    ID_SERVICIO: '',
+    ID_METODO: 'cartera', // Cambiado para usar 'cartera' por defecto
+  });
+
+  // Cargar métodos de pago y saldo del usuario seleccionado
+  useEffect(() => {
+    if (formulario.ID_USUARIO) {
+      const metodosGuardados = JSON.parse(localStorage.getItem(`metodosPago_${formulario.ID_USUARIO}`)) || [];
+      setMetodosPagoUsuario(metodosGuardados);
+
+      const carteraGuardada = JSON.parse(localStorage.getItem(`cartera_${formulario.ID_USUARIO}`)) || {
+        saldo: 0,
+        fechaCreacion: new Date().toISOString()
+      };
+      setSaldoCartera(carteraGuardada.saldo);
+    }
+  }, [formulario.ID_USUARIO]);
+
+  // Función para agregar notificación al usuario
+  const agregarNotificacion = (userId, asunto, mensaje) => {
+    const notificaciones = JSON.parse(localStorage.getItem(`notificaciones_${userId}`)) || [];
+    const nuevaNotificacion = {
+      id: Date.now(),
+      fecha: new Date().toISOString(),
+      asunto,
+      mensaje,
+      leida: false
+    };
+    localStorage.setItem(`notificaciones_${userId}`, JSON.stringify([...notificaciones, nuevaNotificacion]));
+  };
+
+  const loadUsers = () => {
+    try {
+      const storedUsers = JSON.parse(localStorage.getItem('users')) || [];
+      setUsuarios(storedUsers);
+    } catch (error) {
+      console.error('Error loading users:', error);
+      setError('Error al cargar los usuarios');
+    }
+  };
+
+  useEffect(() => {
+    initData();
+    setSuscripciones(JSON.parse(localStorage.getItem("suscripciones")) || []);
+    setServicios(JSON.parse(localStorage.getItem("servicios")) || []);
+    setTiposServicios(JSON.parse(localStorage.getItem("tiposServicios")) || []);
+    loadUsers();
+  }, [user]);
+
+  const obtenerTipoServicio = (idServicio) => {
+    const servicio = servicios.find(s => s.ID === idServicio);
+    if (!servicio) return "Desconocido";
+    
+    const tipo = tiposServicios.find(t => t.ID === servicio.ID_TServicio);
+    return tipo?.Nombre || "Desconocido";
+  };
+
+  const obtenerNombreServicio = (idServicio) => {
+    const servicio = servicios.find(s => s.ID === idServicio);
+    return servicio ? `${servicio.Nombre} (${servicio.Plan})` : idServicio;
+  };
+
+  const obtenerNombreUsuario = (idUsuario) => {
+    const usuario = usuarios.find(u => u.id === idUsuario);
+    return usuario ? `${usuario.name} (${usuario.email})` : idUsuario;
+  };
+
+  const obtenerMetodoPago = (idMetodo) => {
+    if (idMetodo === 'cartera') return "Cartera digital";
+    
+    const metodo = metodosPagoUsuario.find(m => m.ID.toString() === idMetodo.toString());
+    if (!metodo) return "Desconocido";
+    
+    return metodo.Tipo === 'tarjeta' ? 
+      `Tarjeta ${metodo.Nombre} (****${metodo.Numero?.slice(-4) || '****'})` : 
+      `Efectivo (${metodo.Nombre})`;
+  };
+
+  const procesarPago = (monto, idUsuario) => {
+    if (formulario.ID_METODO === 'cartera') {
+      // Pago con cartera digital
+      if (saldoCartera < monto) {
+        setError('Saldo insuficiente en la cartera digital del usuario');
+        return false;
       }
 
-      saveSubscriptions(updatedSubscriptions);
-      setIsModalVisible(false);
-    }).catch(info => {
-      console.log('Validate Failed:', info);
+      // Actualizar saldo
+      const nuevoSaldo = saldoCartera - monto;
+      const carteraActualizada = { 
+        saldo: nuevoSaldo,
+        fechaCreacion: new Date().toISOString()
+      };
+      
+      localStorage.setItem(`cartera_${idUsuario}`, JSON.stringify(carteraActualizada));
+      setSaldoCartera(nuevoSaldo);
+
+      // Registrar transacción
+      const transacciones = JSON.parse(localStorage.getItem(`transacciones_${idUsuario}`)) || [];
+      const nuevaTransaccion = {
+        id: Date.now(),
+        fecha: new Date().toISOString(),
+        tipo: 'pago',
+        monto,
+        saldoAnterior: saldoCartera,
+        saldoNuevo: nuevoSaldo,
+        descripcion: `Pago por suscripción: $${monto.toFixed(2)}`
+      };
+
+      localStorage.setItem(`transacciones_${idUsuario}`, JSON.stringify([...transacciones, nuevaTransaccion]));
+      return true;
+    } else {
+      // Pago con método de pago registrado (simulado)
+      const metodo = metodosPagoUsuario.find(m => m.ID.toString() === formulario.ID_METODO.toString());
+      if (!metodo) {
+        setError('Método de pago no válido');
+        return false;
+      }
+      
+      // En una aplicación real, aquí se haría la conexión con la pasarela de pagos
+      // Simulamos que el pago fue exitoso
+      return true;
+    }
+  };
+
+  const actualizarSuscripcionesUsuario = (suscripcion) => {
+    const usuariosActuales = JSON.parse(localStorage.getItem('users')) || [];
+    const usuarioIndex = usuariosActuales.findIndex(u => u.id === suscripcion.ID_USUARIO);
+    
+    if (usuarioIndex !== -1) {
+      const usuarioActualizado = { ...usuariosActuales[usuarioIndex] };
+      
+      if (!usuarioActualizado.suscripciones) {
+        usuarioActualizado.suscripciones = [];
+      }
+      
+      const suscripcionIndex = usuarioActualizado.suscripciones.findIndex(s => s.ID === suscripcion.ID);
+      
+      if (suscripcionIndex !== -1) {
+        usuarioActualizado.suscripciones[suscripcionIndex] = suscripcion;
+      } else {
+        usuarioActualizado.suscripciones.push(suscripcion);
+      }
+      
+      usuariosActuales[usuarioIndex] = usuarioActualizado;
+      localStorage.setItem('users', JSON.stringify(usuariosActuales));
+      setUsuarios(usuariosActuales);
+    }
+  };
+
+  const handleGuardar = () => {
+    try {
+      const servicioSeleccionado = servicios.find(s => s.ID === formulario.ID_SERVICIO);
+      if (!servicioSeleccionado) {
+        setError("Servicio no encontrado");
+        return;
+      }
+
+      // Si es una suscripción nueva o se está activando, procesar el pago
+      if ((!formulario.ID || formulario.Estado === "Activa") && formulario.Estado !== "Cancelada") {
+        const pagoExitoso = procesarPago(servicioSeleccionado.Precio, formulario.ID_USUARIO);
+        if (!pagoExitoso) return;
+      }
+
+      const nuevasSuscripciones = [...suscripciones];
+      let suscripcionActualizada;
+      let accion = "";
+      
+      if (formulario.ID) {
+        const index = nuevasSuscripciones.findIndex(s => s.ID === formulario.ID);
+        const suscripcionAnterior = nuevasSuscripciones[index];
+        nuevasSuscripciones[index] = formulario;
+        suscripcionActualizada = formulario;
+        accion = "actualizada";
+        
+        // Notificar al usuario si el estado cambió
+        if (suscripcionAnterior.Estado !== formulario.Estado) {
+          const servicio = obtenerNombreServicio(formulario.ID_SERVICIO);
+          const asunto = `Estado de suscripción cambiado a ${formulario.Estado}`;
+          const mensaje = `Tu suscripción a ${servicio} ha cambiado de estado de "${suscripcionAnterior.Estado}" a "${formulario.Estado}".\n\n` +
+            `Fecha de inicio: ${new Date(formulario.Fecha_Inicio).toLocaleDateString()}\n` +
+            `Fecha de vencimiento: ${new Date(formulario.Fecha_venc).toLocaleDateString()}\n` +
+            `Método de pago: ${obtenerMetodoPago(formulario.ID_METODO)}`;
+          
+          agregarNotificacion(formulario.ID_USUARIO, asunto, mensaje);
+        }
+      } else {
+        const nuevoID = suscripciones.length ? Math.max(...suscripciones.map(s => s.ID)) + 1 : 1;
+        suscripcionActualizada = { ...formulario, ID: nuevoID };
+        nuevasSuscripciones.push(suscripcionActualizada);
+        accion = "creada";
+        
+        // Notificar al usuario sobre la nueva suscripción
+        const servicio = obtenerNombreServicio(formulario.ID_SERVICIO);
+        const asunto = `Nueva suscripción a ${servicio}`;
+        const mensaje = `Se ha creado una nueva suscripción a ${servicio}.\n\n` +
+          `Estado: ${formulario.Estado}\n` +
+          `Fecha de inicio: ${new Date(formulario.Fecha_Inicio).toLocaleDateString()}\n` +
+          `Fecha de vencimiento: ${new Date(formulario.Fecha_venc).toLocaleDateString()}\n` +
+          `Método de pago: ${obtenerMetodoPago(formulario.ID_METODO)}\n` +
+          `Precio: $${servicioSeleccionado.Precio.toFixed(2)}`;
+        
+        agregarNotificacion(formulario.ID_USUARIO, asunto, mensaje);
+      }
+      
+      localStorage.setItem("suscripciones", JSON.stringify(nuevasSuscripciones));
+      setSuscripciones(nuevasSuscripciones);
+      actualizarSuscripcionesUsuario(suscripcionActualizada);
+      
+      setSuccess(`Suscripción ${accion} correctamente`);
+      setTimeout(() => setSuccess(null), 3000);
+      resetFormulario();
+    } catch (error) {
+      setError("Error al guardar la suscripción");
+      console.error(error);
+    }
+  };
+
+  const handleEditar = (s) => {
+    setFormulario(s);
+  };
+
+  const handleEliminar = (id) => {
+    if (window.confirm("¿Estás seguro de eliminar esta suscripción?")) {
+      try {
+        const suscripcionAEliminar = suscripciones.find(s => s.ID === id);
+        const nuevasSuscripciones = suscripciones.filter(s => s.ID !== id);
+        
+        localStorage.setItem("suscripciones", JSON.stringify(nuevasSuscripciones));
+        setSuscripciones(nuevasSuscripciones);
+        
+        if (suscripcionAEliminar) {
+          const usuariosActuales = JSON.parse(localStorage.getItem('users')) || [];
+          const usuarioIndex = usuariosActuales.findIndex(u => u.id === suscripcionAEliminar.ID_USUARIO);
+          
+          if (usuarioIndex !== -1) {
+            const usuarioActualizado = { ...usuariosActuales[usuarioIndex] };
+            
+            if (usuarioActualizado.suscripciones) {
+              usuarioActualizado.suscripciones = usuarioActualizado.suscripciones.filter(
+                s => s.ID !== id
+              );
+              
+              usuariosActuales[usuarioIndex] = usuarioActualizado;
+              localStorage.setItem('users', JSON.stringify(usuariosActuales));
+              setUsuarios(usuariosActuales);
+            }
+          }
+          
+          // Notificar al usuario sobre la eliminación
+          const servicio = obtenerNombreServicio(suscripcionAEliminar.ID_SERVICIO);
+          const asunto = `Suscripción cancelada: ${servicio}`;
+          const mensaje = `Tu suscripción a ${servicio} ha sido cancelada.\n\n` +
+            `Fecha de cancelación: ${new Date().toLocaleDateString()}\n` +
+            `Si esto fue un error, por favor contacta al soporte técnico.`;
+          
+          agregarNotificacion(suscripcionAEliminar.ID_USUARIO, asunto, mensaje);
+        }
+        
+        setSuccess("Suscripción eliminada correctamente");
+        setTimeout(() => setSuccess(null), 3000);
+      } catch (error) {
+        setError("Error al eliminar la suscripción");
+        console.error(error);
+      }
+    }
+  };
+
+  const resetFormulario = () => {
+    setFormulario({
+      ID: null,
+      Estado: '',
+      Fecha_Inicio: '',
+      Fecha_venc: '',
+      ID_USUARIO: '',
+      ID_SERVICIO: '',
+      ID_METODO: 'cartera',
     });
+    setMetodosPagoUsuario([]);
+    setSaldoCartera(0);
   };
 
-  const handleDelete = (id) => {
-    const updatedSubscriptions = subscriptions.filter(s => s.id !== id);
-    saveSubscriptions(updatedSubscriptions);
-    message.success('Suscripción eliminada correctamente');
-  };
-
-  const toggleStatus = (id) => {
-    const updatedSubscriptions = subscriptions.map(s => 
-      s.id === id ? { ...s, estado: !s.estado } : s
+  const suscripcionesFiltradas = suscripciones.filter((s) => {
+    const tipoServicio = obtenerTipoServicio(s.ID_SERVICIO);
+    const fechaMatch = filtroFecha ? s.Fecha_venc.startsWith(filtroFecha) : true;
+    return (
+      (!filtroEstado || s.Estado === filtroEstado) &&
+      (!filtroTipo || tipoServicio === filtroTipo) &&
+      fechaMatch
     );
-    saveSubscriptions(updatedSubscriptions);
-    message.success('Estado de suscripción actualizado');
-  };
-
-  const getStatusTag = (estado) => {
-    return estado ? (
-      <Tag color="green">ACTIVA</Tag>
-    ) : (
-      <Tag color="red">INACTIVA</Tag>
-    );
-  };
-
-  const getUserName = (userId) => {
-    const user = users.find(u => u.id === userId);
-    return user ? user.nombre : 'Usuario desconocido';
-  };
-
-  const getServiceName = (serviceId) => {
-    const service = services.find(s => s.id === serviceId);
-    return service ? service.nombre : 'Servicio desconocido';
-  };
-
-  const getMethodName = (methodId) => {
-    const method = methods.find(m => m.id === methodId);
-    return method ? method.nombre : 'Método desconocido';
-  };
+  });
 
   return (
-    <div className="subscriptions-container">
-      <h1>Gestión de Suscripciones</h1>
+    <div className="suscripciones-container">
+      {error && <Alert variant="danger" onClose={() => setError(null)} dismissible>{error}</Alert>}
+      {success && <Alert variant="success" onClose={() => setSuccess(null)} dismissible>{success}</Alert>}
       
-      <div style={{ marginBottom: 16 }}>
-        <Button type="primary" onClick={showAddModal}>
-          Agregar Suscripción
-        </Button>
+      <div className="suscripciones-header">
+        <h2>Gestión de Suscripciones</h2>
       </div>
 
-      <Table 
-        dataSource={subscriptions} 
-        loading={loading}
-        rowKey="id"
-        pagination={{ pageSize: 10 }}
-        scroll={{ x: true }}
-      >
-        <Column 
-          title="ID" 
-          dataIndex="id" 
-          key="id" 
-          sorter={(a, b) => a.id - b.id}
-        />
-        <Column 
-          title="Usuario" 
-          key="id_usuario"
-          render={(_, record) => getUserName(record.id_usuario)}
-        />
-        <Column 
-          title="Servicio" 
-          key="id_servicio"
-          render={(_, record) => getServiceName(record.id_servicio)}
-        />
-        <Column 
-          title="Método de pago" 
-          key="id_metodo"
-          render={(_, record) => getMethodName(record.id_metodo)}
-        />
-        <Column 
-          title="Fecha inicio" 
-          dataIndex="fecha_inicio" 
-          key="fecha_inicio"
-          sorter={(a, b) => new Date(a.fecha_inicio) - new Date(b.fecha_inicio)}
-        />
-        <Column 
-          title="Fecha fin" 
-          dataIndex="fecha_fin" 
-          key="fecha_fin"
-          sorter={(a, b) => new Date(a.fecha_fin) - new Date(b.fecha_fin)}
-        />
-        <Column 
-          title="Estado" 
-          dataIndex="estado" 
-          key="estado" 
-          render={(estado) => getStatusTag(estado)}
-          filters={[
-            { text: 'Activas', value: true },
-            { text: 'Inactivas', value: false },
-          ]}
-          onFilter={(value, record) => record.estado === value}
-        />
-        <Column
-          title="Acciones"
-          key="actions"
-          render={(_, record) => (
-            <Space size="middle">
-              <Button type="link" onClick={() => showEditModal(record)}>Editar</Button>
-              <Button type="link" onClick={() => toggleStatus(record.id)}>
-                {record.estado ? 'Desactivar' : 'Activar'}
-              </Button>
-              <Popconfirm
-                title="¿Estás seguro de eliminar esta suscripción?"
-                onConfirm={() => handleDelete(record.id)}
-                okText="Sí"
-                cancelText="No"
+      <div className="filtros">
+        <label>
+          Estado:
+          <select value={filtroEstado} onChange={(e) => setFiltroEstado(e.target.value)}>
+            <option value="">Todos</option>
+            <option value="Activa">Activa</option>
+            <option value="Cancelada">Cancelada</option>
+            <option value="Vencida">Vencida</option>
+          </select>
+        </label>
+
+        <label>
+          Tipo de servicio:
+          <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)}>
+            <option value="">Todos</option>
+            {tiposServicios.map((t) => (
+              <option key={t.ID} value={t.Nombre}>{t.Nombre}</option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Fecha vencimiento:
+          <input
+            type="month"
+            value={filtroFecha}
+            onChange={(e) => setFiltroFecha(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <table className="table-suscripciones">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Estado</th>
+            <th>Inicio</th>
+            <th>Vencimiento</th>
+            <th>Usuario</th>
+            <th>Servicio</th>
+            <th>Tipo Servicio</th>
+            <th>Método Pago</th>
+            {user && <th>Acciones</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {suscripcionesFiltradas.map((s) => (
+            <tr key={s.ID}>
+              <td>{s.ID}</td>
+              <td>
+                <Badge bg={
+                  s.Estado === 'Activa' ? 'success' : 
+                  s.Estado === 'Vencida' ? 'warning' : 'secondary'
+                }>
+                  {s.Estado}
+                </Badge>
+              </td>
+              <td>{s.Fecha_Inicio}</td>
+              <td>{s.Fecha_venc}</td>
+              <td>{obtenerNombreUsuario(s.ID_USUARIO)}</td>
+              <td>
+                {servicios.find(serv => serv.ID === s.ID_SERVICIO)?.Nombre || s.ID_SERVICIO}
+              </td>
+              <td>{obtenerTipoServicio(s.ID_SERVICIO)}</td>
+              <td>{obtenerMetodoPago(s.ID_METODO)}</td>
+              {user && (
+                <td>
+                  <button className="btn-editar" onClick={() => handleEditar(s)}>
+                    Editar
+                  </button>
+                  <button className="btn-eliminar" onClick={() => handleEliminar(s.ID)}>
+                    Eliminar
+                  </button>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {user && (
+        <>
+          <h3 style={{ marginTop: '30px' }}>
+            {formulario.ID ? "Editar Suscripción" : "Crear Nueva Suscripción"}
+          </h3>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleGuardar();
+            }}
+            className="formulario"
+          >
+            <label>
+              Estado:
+              <select
+                value={formulario.Estado}
+                onChange={(e) => setFormulario({ ...formulario, Estado: e.target.value })}
+                required
               >
-                <Button type="link" danger>Eliminar</Button>
-              </Popconfirm>
-            </Space>
-          )}
-        />
-      </Table>
+                <option value="">Seleccione</option>
+                <option value="Activa">Activa</option>
+                <option value="Cancelada">Cancelada</option>
+                <option value="Vencida">Vencida</option>
+              </select>
+            </label>
 
-      <Modal
-        title={currentSubscription ? "Editar Suscripción" : "Agregar Suscripción"}
-        visible={isModalVisible}
-        onOk={handleSubmit}
-        onCancel={handleCancel}
-        width={700}
-      >
-        <Form
-          form={form}
-          layout="vertical"
-          initialValues={{
-            estado: true
-          }}
-        >
-          <Form.Item
-            name="id_usuario"
-            label="Usuario"
-            rules={[{ required: true, message: 'Selecciona un usuario' }]}
-          >
-            <Select placeholder="Selecciona un usuario">
-              {users.map(user => (
-                <Option key={user.id} value={user.id}>
-                  {user.nombre} ({user.email})
-                </Option>
-              ))}
-            </Select>
-          </Form.Item>
+            <label>
+              Fecha Inicio:
+              <input
+                type="date"
+                value={formulario.Fecha_Inicio}
+                onChange={(e) => setFormulario({ ...formulario, Fecha_Inicio: e.target.value })}
+                required
+              />
+            </label>
 
-          <Form.Item
-            name="id_servicio"
-            label="Servicio"
-            rules={[{ required: true, message: 'Selecciona un servicio' }]}
-          >
-            <Select placeholder="Selecciona un servicio">
-              {services.map(service => (
-                <Option key={service.id} value={service.id}>
-                  {service.nombre} (${service.precio}/mes)
-                </Option>
-              ))}
-            </Select>
-          </Form.Item>
+            <label>
+              Fecha Vencimiento:
+              <input
+                type="date"
+                value={formulario.Fecha_venc}
+                onChange={(e) => setFormulario({ ...formulario, Fecha_venc: e.target.value })}
+                required
+              />
+            </label>
 
-          <Form.Item
-            name="id_metodo"
-            label="Método de pago"
-            rules={[{ required: true, message: 'Selecciona un método de pago' }]}
-          >
-            <Select placeholder="Selecciona un método de pago">
-              {methods.map(method => (
-                <Option key={method.id} value={method.id}>{method.nombre}</Option>
-              ))}
-            </Select>
-          </Form.Item>
+            <label>
+              Usuario:
+              <select
+                value={formulario.ID_USUARIO}
+                onChange={(e) => setFormulario({ ...formulario, ID_USUARIO: parseInt(e.target.value) })}
+                required
+              >
+                <option value="">Seleccione un usuario</option>
+                {usuarios.map((usuario) => (
+                  <option key={usuario.id} value={usuario.id}>
+                    {usuario.name} ({usuario.email})
+                  </option>
+                ))}
+              </select>
+            </label>
 
-          <Form.Item
-            name="fecha_inicio"
-            label="Fecha de inicio"
-            rules={[{ required: true, message: 'Selecciona la fecha de inicio' }]}
-          >
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
+            <label>
+              Servicio:
+              <select
+                value={formulario.ID_SERVICIO}
+                onChange={(e) => setFormulario({ ...formulario, ID_SERVICIO: parseInt(e.target.value) })}
+                required
+              >
+                <option value="">Seleccione</option>
+                {servicios.map((s) => {
+                  const tipoServicio = tiposServicios.find(t => t.ID === s.ID_TServicio);
+                  return (
+                    <option key={s.ID} value={s.ID}>
+                      {s.Nombre || s.Plan} - {tipoServicio?.Nombre || 'Sin tipo'} - ${s.Precio} ({s.Plan})
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
 
-          <Form.Item
-            name="fecha_fin"
-            label="Fecha de fin"
-            rules={[{ required: true, message: 'Selecciona la fecha de fin' }]}
-          >
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
+            {formulario.ID_USUARIO && (
+              <div className="metodo-pago-section">
+                <label>
+                  Método de pago:
+                  <div className="metodo-pago-options">
+                    <label>
+                      <input
+                        type="radio"
+                        name="metodoPago"
+                        value="cartera"
+                        checked={formulario.ID_METODO === 'cartera'}
+                        onChange={() => setFormulario({ ...formulario, ID_METODO: 'cartera' })}
+                      />
+                      Cartera digital (Saldo: ${saldoCartera.toFixed(2)})
+                    </label>
+                    
+                    {metodosPagoUsuario.map(metodo => (
+                      <label key={metodo.ID}>
+                        <input
+                          type="radio"
+                          name="metodoPago"
+                          value={metodo.ID}
+                          checked={formulario.ID_METODO === metodo.ID.toString()}
+                          onChange={() => setFormulario({ ...formulario, ID_METODO: metodo.ID.toString() })}
+                        />
+                        {metodo.Tipo === 'tarjeta' ? 
+                          `Tarjeta ${metodo.Nombre} (****${metodo.Numero?.slice(-4) || '****'})` : 
+                          `Efectivo (${metodo.Nombre})`}
+                      </label>
+                    ))}
+                  </div>
+                </label>
+              </div>
+            )}
 
-          <Form.Item
-            name="estado"
-            label="Estado"
-            valuePropName="checked"
-          >
-            <Switch checkedChildren="Activa" unCheckedChildren="Inactiva" />
-          </Form.Item>
-
-          <Form.Item
-            name="notas"
-            label="Notas adicionales"
-          >
-            <TextArea rows={4} />
-          </Form.Item>
-        </Form>
-      </Modal>
+            <button type="submit" className="nuevo-btn" style={{ marginTop: '10px' }}>
+              {formulario.ID ? "Actualizar" : "Guardar"}
+            </button>
+          </form>
+        </>
+      )}
     </div>
   );
 };
 
-export default Subscriptiones;
+export default Suscripciones;
