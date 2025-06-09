@@ -165,7 +165,7 @@ def login():
     
     for field in required_fields:
         if field not in data:
-            return jsonify({'error': f'El campo {field} es requerido'}), 400
+            return jsonify({'error': f'Campo {field} es requerido'}), 400
     
     correo = data['correo']
     user_password = data['password']
@@ -175,53 +175,53 @@ def login():
         info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
         
         if not info_usuario:
-            return jsonify({'error': 'Credenciales inválidas'}), 401
+            return jsonify({'error': 'Usuario no encontrado'}), 404
         
         # Verificar contraseña
         if not bcrypt.check_password_hash(info_usuario.user_password, user_password):
-            return jsonify({'error': 'Credenciales inválidas'}), 401
+            return jsonify({'error': 'Contraseña incorrecta'}), 401
         
         # Obtener datos del usuario
         usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
         
         if not usuario:
-            return jsonify({'error': 'Usuario no encontrado'}), 404
+            return jsonify({'error': 'Datos de usuario incompletos'}), 404
         
         # Verificar si el usuario está activo y habilitado
         if usuario.activo == 0:
-            return jsonify({'error': 'Usuario inactivo'}), 403
+            return jsonify({'error': 'Tu cuenta está desactivada. Contacta al administrador.'}), 403
             
         if usuario.habilitado == 0:
-            return jsonify({'error': 'Cuenta desactivada. Contacte al administrador'}), 403
+            return jsonify({'error': 'Tu cuenta está suspendida. Contacta al administrador.'}), 403
         
         # Crear token JWT
         token_payload = {
             'user_id': usuario.id,
             'username': info_usuario.nombre_usuario,
             'email': info_usuario.correo,
-            'exp': datetime.utcnow() + timedelta(hours=24)  # Token válido por 24 horas
+            'exp': datetime.utcnow() + timedelta(hours=24)
         }
         
         token = jwt.encode(token_payload, app.config['SECRET_KEY'], algorithm='HS256')
         
-        # Comprobar si es admin, consultar cuál usaremos como admin, admin@gmail es un ejemplo
+        # Determinar si es admin (puedes cambiar esta lógica según tus necesidades)
         is_admin = (correo == 'admin@gmail.com')
         
         return jsonify({
             'message': 'Login exitoso',
-            'token': token,
             'user': {
                 'id': usuario.id,
                 'nombre': usuario.nombre,
                 'apellido': usuario.apellido,
                 'email': info_usuario.correo,
-                'username': info_usuario.nombre_usuario,
-                'is_admin': is_admin
+                'nombre_usuario': info_usuario.nombre_usuario,
+                'is_admin': is_admin,
+                'token': token
             }
         }), 200
         
     except Exception as e:
-        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+        return jsonify({'error': f'Error interno del servidor: {str(e)}'}), 500
 
 # Verificación de correo electrónico (versión simplificada)
 @app.route('/api/email-verify', methods=['PUT'])
@@ -388,6 +388,14 @@ def confirm_password_reset():
             
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+'''
+Endpoints administrador
+    - Gestión de usuarios
+'''
+# Listado de los usuarios registrados
+
+# Editar la información de los usuarios, activar o desactivar, habilitar o deshabilitar cuentas
 
 
 '''

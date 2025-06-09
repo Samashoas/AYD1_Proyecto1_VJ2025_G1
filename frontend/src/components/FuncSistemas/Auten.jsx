@@ -93,38 +93,39 @@ export function AutenProvider({ children }) {
   }
 
 
-  const login = (email, password) => {
+  const login = async(email, password) => {
     setLoading(true)
-    try {
-      const users = JSON.parse(localStorage.getItem('users') || '[]')
-      const user = users.find(u => u.email === email && u.password === password)
+  try {
+    // Primero intentar login con el backend
+    const response = await axios.post(`${API_URL}/api/login`, {
+      correo: email,
+      password: password
+    });
+
+    if (response.status === 200) {
+      const userData = response.data.user;
       
-      if (!user) {
-        // Acceso de admin demo
-        if (email === 'admin@gmail.com' && password === '123456') {
-          const adminUser = {
-            id: 'admin-001',
-            email: 'admin@gmail.com',
-            name: 'Administrador',
-            role: 'admin',
-            permissions: ['manage_users', 'view_reports'],
-            lastLogin: new Date().toISOString()
-          }
-          setUser(adminUser)
-          localStorage.setItem('user', JSON.stringify(adminUser))
-          return true
-        }
-        throw new Error('Credenciales incorrectas')
-      }
+      // Crear objeto de usuario para el contexto
+      const userForContext = {
+        id: userData.id,
+        email: userData.email,
+        name: userData.name || userData.nombre,
+        username: userData.username || userData.nombre_usuario,
+        role: userData.is_admin ? 'admin' : 'user',
+        permissions: userData.is_admin ? ['manage_users', 'view_reports'] : [],
+        lastLogin: new Date().toISOString(),
+        token: userData.token
+      };
 
-      if (user.isActive === false) {// Verificar si la cuenta está desactivada
-        throw new Error('Tu cuenta está desactivada. Contacta al administrador.');
-      }
-
-      setUser(user)
-      localStorage.setItem('user', JSON.stringify(user))
-      return true
-    } catch (error) {
+      setUser(userForContext);
+      localStorage.setItem('user', JSON.stringify(userForContext));
+      localStorage.setItem('token', userData.token);
+      
+      return true;
+    }
+    
+    return false;
+  } catch (error) {
       console.error('Login error:', error)
       throw error
     } finally {
