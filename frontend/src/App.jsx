@@ -22,7 +22,12 @@ export default function App() {
       <Route path="/forgot-password" element={<ContraOlvidada />} />
       <Route path="/dashboard" element={user ? <Dashboard /> : <Navigate to="/login" />} />
       <Route path="/profile" element={user ? <Perfil /> : <Navigate to="/login" />} />
-      
+      <Route 
+        path="/admin/users" 
+        element={
+          user && isAdmin() ? <GestionUsers /> : <Navigate to="/dashboard" />
+        } 
+      />
       <Route 
         path="/gestionUsers" 
         element={

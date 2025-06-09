@@ -55,7 +55,7 @@ function AdminPanel({ navigate }) {
       <div className="d-flex flex-wrap gap-3">
         <button 
           className="btn btn-primary"
-          onClick={() => navigate('/gestionUsers')}
+          onClick={() => navigate('/admin/users')}
         >
           <i className="bi bi-people-fill me-2"></i>
           Gestionar Usuarios
