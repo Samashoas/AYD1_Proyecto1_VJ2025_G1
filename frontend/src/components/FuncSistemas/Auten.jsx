@@ -1,10 +1,16 @@
 import { createContext, useContext, useState, useEffect } from 'react'
+import axios from 'axios';
+
+const API_URL = 'http://127.0.0.1:5000';
 
 export const AutenContext = createContext()
 
 export function AutenProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [paises, setPaises] = useState([])
+  const [extensiones, setExtensiones] = useState([])
+  const [dataLoaded, setDataLoaded] = useState(false)
 
   useEffect(() => {
     const savedUser = localStorage.getItem('user')
@@ -20,100 +26,106 @@ export function AutenProvider({ children }) {
   }, [])
 
   const register = async (name, username, email, password, country, phoneCode, phoneNumber) => {
-    setLoading(true)
-    try {
-      // Obtener usuarios existentes
-      let users
-      try {
-        const storedUsers = localStorage.getItem('users')
-        const parsed = JSON.parse(storedUsers)
-        users = Array.isArray(parsed) ? parsed : []
-      } catch (error) {
-        console.error('Error reading users:', error)
-        users = []
+  setLoading(true)
+  try {
+    // Mapeo de países a IDs (ajusta según tus datos reales)
+      const paisesMap = {
+        'EEUU': 1,
+        'El Salvador': 2,
+        'Mexico': 3,
+        'Guatemala': 4,
+        'España': 5,
+        // Añade más países según necesites
+      };
+      
+      // Mapeo de códigos telefónicos a IDs de extensión
+      const extensionesMap = {
+        '+1': 1,
+        '+52': 3,
+        '+502': 4,
+        '+503': 2,
+        '+34': 5,
+        // Añade más códigos según necesites
+      };
+      const id_pais = paisesMap[country] || 1; // Valor por defecto si no se encuentra
+      const id_extension = extensionesMap[phoneCode] || 1; // Valor por defecto si no se encuentra
+      
+    
+    if (!id_pais || !id_extension) {
+      throw new Error('País o código telefónico no válido');
+    }
+
+    if (!email.includes('@')) {
+      throw new Error('El correo electrónico no es válido')
+    }
+
+    if (password.length < 6) {
+      throw new Error('La contraseña debe tener al menos 6 caracteres')
+    }
+
+    // Preparar datos para el backend
+    const userData = {
+      nombre_completo: name,
+      nombre_usuario: username,
+      correo: email,
+      password: password,
+      id_pais: id_pais,
+      numero: phoneNumber,
+      id_extension: id_extension
+    };
+
+    const response = await axios.post(`${API_URL}/api/register`, userData);
+    
+    if (response.status === 201) {
+        return true;
       }
-
-      // Validaciones
-      if (!email.includes('@')) {
-        throw new Error('El correo electrónico no es válido')
-      }
-
-      if (password.length < 6) {
-        throw new Error('La contraseña debe tener al menos 6 caracteres')
-      }
-
-      // Verificar duplicados
-      const emailExists = users.some(u => u.email === email)
-      const usernameExists = users.some(u => u.username === username)
-      const phoneExists = users.some(u => u.phone === `${phoneCode}${phoneNumber}`)
-
-      if (emailExists) throw new Error('El correo ya está registrado')
-      if (usernameExists) throw new Error('El nombre de usuario ya existe')
-      if (phoneExists) throw new Error('El número de teléfono ya está registrado')
-
-      // Crear nuevo usuario
-      const newUser = {
-        id: Date.now().toString(),
-        name,
-        username,
-        email,
-        password,
-        country,
-        phoneCode,
-        phoneNumber,
-        phone: `${phoneCode}${phoneNumber}`,
-        role: 'user',
-        permissions: ['view_profile'],
-        createdAt: new Date().toISOString()
-      }
-
-      // Guardar nuevo usuario
-      users.push(newUser)
-      localStorage.setItem('users', JSON.stringify(users))
-      localStorage.setItem('user', JSON.stringify(newUser))
-      setUser(newUser)
-
-      return true
+      
+      return false;
     } catch (error) {
-      console.error('Registration error:', error)
-      throw error
+      console.error('Registration error:', error);
+        if (error.response && error.response.data && error.response.data.error) {
+          throw new Error(error.response.data.error);
+        }
+        throw error;
     } finally {
       setLoading(false)
     }
   }
 
-  const login = (email, password) => {
+
+  const login = async(email, password) => {
     setLoading(true)
-    try {
-      const users = JSON.parse(localStorage.getItem('users') || '[]')
-      const user = users.find(u => u.email === email && u.password === password)
+  try {
+    // Primero intentar login con el backend
+    const response = await axios.post(`${API_URL}/api/login`, {
+      correo: email,
+      password: password
+    });
+
+    if (response.status === 200) {
+      const userData = response.data.user;
       
-      if (!user) {
-        // Acceso de admin demo
-        if (email === 'admin@gmail.com' && password === '123456') {
-          const adminUser = {
-            id: 'admin-001',
-            email: 'admin@gmail.com',
-            name: 'Administrador',
-            role: 'admin',
-            permissions: ['manage_users', 'view_reports'],
-            lastLogin: new Date().toISOString()
-          }
-          setUser(adminUser)
-          localStorage.setItem('user', JSON.stringify(adminUser))
-          return true
-        }
-        throw new Error('Credenciales incorrectas')
-      }
+      // Crear objeto de usuario para el contexto
+      const userForContext = {
+        id: userData.id,
+        email: userData.email,
+        name: userData.name || userData.nombre,
+        username: userData.username || userData.nombre_usuario,
+        role: userData.is_admin ? 'admin' : 'user',
+        permissions: userData.is_admin ? ['manage_users', 'view_reports'] : [],
+        lastLogin: new Date().toISOString(),
+        token: userData.token
+      };
 
-      if (user.isActive === false) {// Verificar si la cuenta está desactivada
-        throw new Error('Tu cuenta está desactivada. Contacta al administrador.');
-      }
-
-      setUser(user)
-      localStorage.setItem('user', JSON.stringify(user))
-      return true
-    } catch (error) {
+      setUser(userForContext);
+      localStorage.setItem('user', JSON.stringify(userForContext));
+      localStorage.setItem('token', userData.token);
+      
+      return true;
+    }
+    
+    return false;
+  } catch (error) {
       console.error('Login error:', error)
       throw error
     } finally {
@@ -179,11 +191,14 @@ export function AutenProvider({ children }) {
       updateUser,
       isAdmin, 
       hasPermission,
-      loading 
+      loading,
+      paises,         // Exponer los países al contexto
+      extensiones,    // Exponer las extensiones al contexto
+      dataLoaded      // Indica si los datos maestros están cargados
     }}>
       {children}
     </AutenContext.Provider>
-  )
+  );
 }
 
 export const useAuten = () => {
@@ -193,3 +208,4 @@ export const useAuten = () => {
   }
   return context
 }
+

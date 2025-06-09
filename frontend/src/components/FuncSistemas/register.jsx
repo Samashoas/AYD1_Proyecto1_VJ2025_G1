@@ -4,7 +4,7 @@ import { useAuten } from './Auten'
 import { Link, useNavigate } from 'react-router-dom'
 
 export default function Register() {
-  const { register } = useAuten()
+  const { register, paises, extensiones, dataLoaded } = useAuten()
   const navigate = useNavigate()
 
   const [name, setName] = useState('')
@@ -101,35 +101,11 @@ export default function Register() {
           <Form.Select value={country} onChange={(e) => setCountry(e.target.value)}>
             <option value="">Selecciona tu país</option>
             {/* Lista de países */}
-            <option>Argentina</option>
-            <option>Bolivia</option>
-            <option>Brasil</option>
-            <option>Chile</option>
-            <option>Colombia</option>
-            <option>Costa Rica</option>
-            <option>Cuba</option>
-            <option>Ecuador</option>
+            <option>Estados Unidos</option>
             <option>El Salvador</option>
-            <option>Guatemala</option>
-            <option>Honduras</option>
-            <option>México</option>
-            <option>Nicaragua</option>
-            <option>Panamá</option>
-            <option>Paraguay</option>
-            <option>Perú</option>
-            <option>Puerto Rico</option>
-            <option>República Dominicana</option>
-            <option>Uruguay</option>
-            <option>Venezuela</option>
-            <option>Alemania</option>
-            <option>Austria</option>
-            <option>Bélgica</option>
             <option>España</option>
-            <option>Francia</option>
-            <option>Italia</option>
-            <option>Portugal</option>
-            <option>Reino Unido</option>
-            <option>Suiza</option>
+            <option>Mexico</option>
+            <option>Guatemala</option>
           </Form.Select>
         </Form.Group>
 
@@ -139,36 +115,11 @@ export default function Register() {
             <Col xs={5}>
               <Form.Select value={phoneCode} onChange={(e) => setPhoneCode(e.target.value)}>
                 {/* Lista de códigos telefónicos */}
-                <option value="+54">Argentina (+54)</option>
-                <option value="+591">Bolivia (+591)</option>
-                <option value="+55">Brasil (+55)</option>
-                <option value="+56">Chile (+56)</option>
-                <option value="+57">Colombia (+57)</option>
-                <option value="+506">Costa Rica (+506)</option>
-                <option value="+53">Cuba (+53)</option>
-                <option value="+593">Ecuador (+593)</option>
+                <option value="+1">EEUU (+1)</option>
                 <option value="+503">El Salvador (+503)</option>
+                <option value="+52">Mexico (+52)</option>
                 <option value="+502">Guatemala (+502)</option>
-                <option value="+504">Honduras (+504)</option>
-                <option value="+52">México (+52)</option>
-                <option value="+505">Nicaragua (+505)</option>
-                <option value="+507">Panamá (+507)</option>
-                <option value="+595">Paraguay (+595)</option>
-                <option value="+51">Perú (+51)</option>
-                <option value="+1">Puerto Rico (+1)</option>
-                <option value="+1">República Dominicana (+1)</option>
-                <option value="+1">Estados Unidos (+1)</option>
-                <option value="+598">Uruguay (+598)</option>
-                <option value="+58">Venezuela (+58)</option>
-                <option value="+49">Alemania (+49)</option>
-                <option value="+43">Austria (+43)</option>
-                <option value="+32">Bélgica (+32)</option>
                 <option value="+34">España (+34)</option>
-                <option value="+33">Francia (+33)</option>
-                <option value="+44">Reino Unido (+44)</option>
-                <option value="+39">Italia (+39)</option>
-                <option value="+351">Portugal (+351)</option>
-                <option value="+41">Suiza (+41)</option>
               </Form.Select>
             </Col>
             <Col xs={7}>

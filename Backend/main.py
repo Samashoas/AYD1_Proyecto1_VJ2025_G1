@@ -1,0 +1,431 @@
+from flask import Flask, request, jsonify
+from flask_sqlalchemy import SQLAlchemy
+from flask_cors import CORS
+from flask_bcrypt import Bcrypt
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+from sqlalchemy.sql import func
+from datetime import datetime, timedelta
+import jwt
+import cx_Oracle
+
+app = Flask(__name__)
+# Hay que cambiarlo para que se conecte a la base de datos Oracle, así todos tenemos la misma configuración
+app.config['SQLALCHEMY_DATABASE_URI'] = 'oracle+cx_oracle://SYSTEM:1234@localhost:1521/?service_name=XE'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SECRET_KEY'] = 'clave_secreta_para_jwt'
+db = SQLAlchemy(app)
+bcrypt = Bcrypt(app)
+
+# Configurar CORS para permitir solicitudes desde tu frontend
+CORS(app)
+
+class PAIS(db.Model):
+    __tablename__ = 'PAIS'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(50), nullable=False)
+
+class EXTENSION(db.Model):
+    __tablename__ = 'EXTENSION'
+    id = db.Column(db.Integer, primary_key=True)
+    codigo = db.Column(db.String(6), nullable=False)
+    id_pais = db.Column(db.Integer, db.ForeignKey('PAIS.id'), nullable=False)
+
+class TELEFONO(db.Model):
+    __tablename__ = 'TELEFONO'
+    id = db.Column(db.Integer, primary_key=True)
+    numero = db.Column(db.String(10), nullable=False)
+    id_extension = db.Column(db.Integer, db.ForeignKey('EXTENSION.id'), nullable=False)
+
+class INFO_USUARIO(db.Model):
+    __tablename__ = 'INFO_USUARIO'
+    id = db.Column(db.Integer, primary_key=True)
+    correo = db.Column(db.String(50), nullable=False)
+    nombre_usuario = db.Column(db.String(20), nullable=False)
+    user_password = db.Column(db.String(100), nullable=False)
+    verificado = db.Column(db.Integer, default=0)
+    id_telefono = db.Column(db.Integer, db.ForeignKey('TELEFONO.id'), nullable=False)
+    id_pais = db.Column(db.Integer, db.ForeignKey('PAIS.id'), nullable=False)
+
+class USUARIO(db.Model):
+    __tablename__ = 'USUARIO'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(50), nullable=False)
+    apellido = db.Column(db.String(50), nullable=False)
+    id_info_usuario = db.Column(db.Integer, db.ForeignKey('INFO_USUARIO.id'), nullable=False)
+    activo = db.Column(db.Integer, nullable=False)
+    habilitado = db.Column(db.Integer, nullable=False, default=1)
+    creation_date = db.Column(db.DateTime, default=func.sysdate())
+    update_date = db.Column(db.DateTime, default=func.sysdate(), onupdate=func.sysdate())
+
+class METODO_PAGO(db.Model):
+    __tablename__ = 'METODO_PAGO'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(15), nullable=False)
+
+class TIPO_SERVICIO(db.Model):
+    __tablename__ = 'TIPO_SERVICIO'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(50), nullable=False)
+
+class SERVICIO(db.Model):
+    __tablename__ = 'SERVICIO'
+    id = db.Column(db.Integer, primary_key=True)
+    precio_suscripcion = db.Column(db.Float, nullable=False)
+    plan = db.Column(db.String(20), nullable=False)
+    TIPO_SERVICIO_id = db.Column(db.Integer, db.ForeignKey('TIPO_SERVICIO.id'), nullable=False)
+
+class SUSCRIPCION(db.Model):
+    __tablename__ = 'SUSCRIPCION'
+    id = db.Column(db.Integer, primary_key=True)
+    fecha_inicio = db.Column(db.DateTime, nullable=False)
+    fecha_fin = db.Column(db.DateTime, nullable=True)
+    USUARIO_id = db.Column(db.Integer, db.ForeignKey('USUARIO.id'), nullable=False)
+    SERVICIO_id = db.Column(db.Integer, db.ForeignKey('SERVICIO.id'), nullable=False)
+    METODO_PAGO_id = db.Column(db.Integer, db.ForeignKey('METODO_PAGO.id'), nullable=False)
+
+'''
+Funciones del sistema
+'''
+
+# Registro de un usuario
+@app.route('/api/register', methods=['POST'])
+def register():
+    data = request.json
+    required_fields = ['nombre_completo', 'nombre_usuario', 'correo', 'password', 
+                       'id_pais', 'numero', 'id_extension']
+    
+    for field in required_fields:
+        if field not in data:
+            return jsonify({'error': f'El campo {field} es requerido'}), 400
+    
+    # Separar nombre completo en nombre y apellido
+    nombres_apellidos = data['nombre_completo'].strip().split()
+    
+    if len(nombres_apellidos) >= 4:  # 2 nombres y 2 apellidos
+        nombre = ' '.join(nombres_apellidos[:2])
+        apellido = ' '.join(nombres_apellidos[2:])
+    elif len(nombres_apellidos) == 3:  # 1 nombre y 2 apellidos
+        nombre = nombres_apellidos[0]
+        apellido = ' '.join(nombres_apellidos[1:])
+    elif len(nombres_apellidos) == 2:  # 1 nombre y 1 apellido
+        nombre = nombres_apellidos[0]
+        apellido = nombres_apellidos[1]
+    else:
+        return jsonify({'error': 'El nombre completo debe tener al menos 2 palabras'}), 400
+    
+    hashed_password = bcrypt.generate_password_hash(data['password']).decode('utf-8')
+    
+    try:
+        # Método 1: Usando el procedimiento almacenado
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.callproc('sp_register_new_user', [
+                nombre,
+                apellido,
+                data['correo'],
+                data['nombre_usuario'],
+                hashed_password,
+                0,  # verificado por defecto 0
+                data['numero'],
+                data['id_pais'],
+                data['id_extension'],
+                1   # habilitado por defecto 1
+            ])
+            conn.commit()
+            return jsonify({'message': 'Usuario registrado exitosamente'}), 201
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            
+            if error.code == 20001:  # Código personalizado para correo existente
+                return jsonify({'error': 'El correo electrónico ya está registrado'}), 400
+            elif error.code == 20002:  # Código personalizado para usuario existente
+                return jsonify({'error': 'El nombre de usuario ya está registrado'}), 400
+            elif error.code == 20003:  # Código personalizado para contraseña inválida
+                return jsonify({'error': 'La contraseña no es válida'}), 400
+            else:
+                return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+        finally:
+            cursor.close()
+            conn.close()
+ 
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Login de un usuario, manejar con bearer token
+@app.route('/api/login', methods=['POST'])
+def login():
+    data = request.json
+    required_fields = ['correo', 'password']
+    
+    for field in required_fields:
+        if field not in data:
+            return jsonify({'error': f'Campo {field} es requerido'}), 400
+    
+    correo = data['correo']
+    user_password = data['password']
+    
+    try:
+        # Buscar al usuario por correo
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+        
+        # Verificar contraseña
+        if not bcrypt.check_password_hash(info_usuario.user_password, user_password):
+            return jsonify({'error': 'Contraseña incorrecta'}), 401
+        
+        # Obtener datos del usuario
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario:
+            return jsonify({'error': 'Datos de usuario incompletos'}), 404
+        
+        # Verificar si el usuario está activo y habilitado
+        if usuario.activo == 0:
+            return jsonify({'error': 'Tu cuenta está desactivada. Contacta al administrador.'}), 403
+            
+        if usuario.habilitado == 0:
+            return jsonify({'error': 'Tu cuenta está suspendida. Contacta al administrador.'}), 403
+        
+        # Crear token JWT
+        token_payload = {
+            'user_id': usuario.id,
+            'username': info_usuario.nombre_usuario,
+            'email': info_usuario.correo,
+            'exp': datetime.utcnow() + timedelta(hours=24)
+        }
+        
+        token = jwt.encode(token_payload, app.config['SECRET_KEY'], algorithm='HS256')
+        
+        # Determinar si es admin (puedes cambiar esta lógica según tus necesidades)
+        is_admin = (correo == 'admin@gmail.com')
+        
+        return jsonify({
+            'message': 'Login exitoso',
+            'user': {
+                'id': usuario.id,
+                'nombre': usuario.nombre,
+                'apellido': usuario.apellido,
+                'email': info_usuario.correo,
+                'nombre_usuario': info_usuario.nombre_usuario,
+                'is_admin': is_admin,
+                'token': token
+            }
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error interno del servidor: {str(e)}'}), 500
+
+# Verificación de correo electrónico (versión simplificada)
+@app.route('/api/email-verify', methods=['PUT'])
+def verify_email():
+    data = request.json
+    
+    if 'correo' not in data:
+        return jsonify({'error': 'El correo electrónico es requerido'}), 400
+        
+    correo = data['correo']
+    
+    try:
+        # Buscar al usuario por correo
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            return jsonify({'error': 'Correo no encontrado'}), 404
+            
+        # Verificar si ya está verificado
+        if info_usuario.verificado == 1:
+            return jsonify({'message': 'Esta cuenta ya ha sido verificada'}), 200
+            
+        # Obtener datos del usuario
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+        # Obtener datos de teléfono
+        telefono = TELEFONO.query.filter_by(id=info_usuario.id_telefono).first()
+        
+        # Actualizar estado usando el procedimiento almacenado
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Usamos el procedimiento sp_update_user_info para actualizar solo el campo verificado
+            cursor.callproc('sp_update_user_info', [
+                usuario.id,                  # ID de usuario
+                usuario.nombre,              # Mantener nombre actual
+                usuario.apellido,            # Mantener apellido actual
+                info_usuario.correo,         # Mantener correo actual
+                info_usuario.nombre_usuario, # Mantener nombre de usuario actual
+                info_usuario.user_password,  # Mantener contraseña actual
+                1,                           # Cambiar verificado a 1
+                telefono.numero,             # Mantener número actual
+                info_usuario.id_pais,        # Mantener país actual
+                telefono.id_extension        # Mantener extensión actual
+            ])
+            conn.commit()
+            
+            return jsonify({'message': 'Correo verificado exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para solicitar recuperación de contraseña
+@app.route('/api/reset-password/request', methods=['POST'])
+def request_password_reset():
+    data = request.json
+    
+    if 'correo' not in data:
+        return jsonify({'error': 'El correo electrónico es requerido'}), 400
+        
+    correo = data['correo']
+    
+    try:
+        # Verificar que el correo existe en la base de datos
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            # Por seguridad, no revelamos si el correo existe o no
+            return jsonify({'message': 'Si el correo existe, recibirás instrucciones para restablecer tu contraseña'}), 200
+            
+        # Verificar si el usuario está activo y habilitado
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario or usuario.habilitado == 0:
+            # Por seguridad, damos el mismo mensaje aunque el usuario no exista o esté deshabilitado
+            return jsonify({'message': 'Si el correo existe, recibirás instrucciones para restablecer tu contraseña'}), 200
+            
+        # En un sistema real, aquí enviaríamos un correo con un token
+        # Para nuestra simulación, simplemente confirmamos que el correo existe y está listo para cambiar contraseña
+        
+        return jsonify({
+            'message': 'Correo verificado. Puedes proceder a establecer una nueva contraseña',
+            'email': correo,
+            'status': 'ready_for_reset'
+        }), 200
+        
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+# Endpoint para establecer la nueva contraseña
+@app.route('/api/reset-password/confirm', methods=['PUT'])
+def confirm_password_reset():
+    data = request.json
+    
+    # Validar que todos los campos requeridos estén presentes
+    required_fields = ['correo', 'password', 'confirmPassword']
+    for field in required_fields:
+        if field not in data:
+            return jsonify({'error': f'El campo {field} es requerido'}), 400
+            
+    correo = data['correo']
+    password = data['password']
+    confirm_password = data['confirmPassword']
+    
+    # Verificar que las contraseñas coincidan
+    if password != confirm_password:
+        return jsonify({'error': 'Las contraseñas no coinciden'}), 400
+        
+    # Validar longitud mínima de contraseña
+    if len(password) < 8:
+        return jsonify({'error': 'La contraseña debe tener al menos 8 caracteres'}), 400
+    
+    try:
+        # Buscar al usuario por correo
+        info_usuario = INFO_USUARIO.query.filter_by(correo=correo).first()
+        
+        if not info_usuario:
+            return jsonify({'error': 'Correo no encontrado'}), 404
+            
+        # Verificar si el usuario está activo y habilitado
+        usuario = USUARIO.query.filter_by(id_info_usuario=info_usuario.id).first()
+        
+        if not usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+        if usuario.habilitado == 0:
+            return jsonify({'error': 'Esta cuenta está deshabilitada. Contacte al administrador'}), 403
+        
+        # Encriptar la nueva contraseña
+        hashed_password = bcrypt.generate_password_hash(password).decode('utf-8')
+        
+        # Actualizar la contraseña en la base de datos
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Actualizar solo el campo de contraseña
+            info_usuario.user_password = hashed_password
+            db.session.commit()
+            
+            return jsonify({'message': 'Contraseña actualizada exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
+
+'''
+Endpoints administrador
+    - Gestión de usuarios
+'''
+# Listado de los usuarios registrados
+
+# Editar la información de los usuarios, activar o desactivar, habilitar o deshabilitar cuentas
+
+
+'''
+Endpoints extras(?)
+'''
+# Endpoint para obtener países
+@app.route('/api/paises', methods=['GET'])
+def get_paises():
+    try:
+        paises = PAIS.query.all()
+        paises_list = [{'id': pais.id, 'nombre': pais.nombre} for pais in paises]
+        return jsonify(paises_list), 200
+    except Exception as e:
+        return jsonify({'error': f'Error obteniendo países: {str(e)}'}), 500
+
+# Endpoint para obtener extensiones telefónicas
+@app.route('/api/extensiones', methods=['GET'])
+def get_extensiones():
+    try:
+        extensiones = EXTENSION.query.all()
+        extensiones_list = [{
+            'id': ext.id, 
+            'codigo': ext.codigo, 
+            'id_pais': ext.id_pais
+        } for ext in extensiones]
+        return jsonify(extensiones_list), 200
+    except Exception as e:
+        return jsonify({'error': f'Error obteniendo extensiones: {str(e)}'}), 500
+
+if __name__ == '__main__':
+    with app.app_context():
+        db.create_all()
+    app.run(debug=True)

@@ -30,11 +30,28 @@ export default function Dashboard() {
 
 // Componente para el panel de administrador
 function AdminPanel({ navigate }) {
+  const handleDescargarReportes = () => {
+    const archivos = [
+      { nombre: 'Suscripciones.pdf', alias: 'Suscripciones.pdf' },
+      { nombre: 'Categorias.pdf', alias: 'Categorias.pdf' },
+      { nombre: 'Ingresos.pdf', alias: 'Ingresos.pdf' },
+    ];
+
+    archivos.forEach((archivo) => {
+      const link = document.createElement('a');
+      link.href = `/pdfs/${archivo.nombre}`; // Ruta correcta dentro de "public/pdfs/"
+      link.download = archivo.alias;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
+  };
+
   return (
     <div className="admin-panel">
       <h2 className="mb-4">Panel de Administración</h2>
       <p className="text-muted mb-4">Tienes acceso completo al sistema</p>
-      
+
       <div className="d-flex flex-wrap gap-3">
         <button 
           className="btn btn-primary"
@@ -43,26 +60,44 @@ function AdminPanel({ navigate }) {
           <i className="bi bi-people-fill me-2"></i>
           Gestionar Usuarios
         </button>
+
         <button 
-          className="btn btn-primary"
-          onClick={() => navigate('/reports')}
+          className="btn btn-warning"
+          onClick={() => navigate('/suscripciones')}
         >
-          <i className="bi bi-graph-up me-2"></i>
-          Ver Reportes
+          <i className="bi bi-card-checklist me-2"></i>
+          Gestionar Suscripciones
         </button>
+
+        <button 
+          className="btn btn-info"
+          onClick={() => navigate('/servicios')}
+        >
+          <i className="bi bi-box-seam me-2"></i>
+          Servicios Disponibles
+        </button>
+
+        <button 
+          className="btn btn-dark"
+          onClick={() => navigate('/panel-control')}
+        >
+          <i className="bi bi-speedometer2 me-2"></i>
+          Panel de Control
+        </button>
+
         <button 
           className="btn btn-secondary"
-          onClick={() => navigate('/system-settings')}
+          onClick={handleDescargarReportes}
         >
           <i className="bi bi-gear-fill me-2"></i>
-          Configuración del Sistema
+          Generar Reporte
         </button>
       </div>
     </div>
-  )
+  );
 }
 
-// Componente para el panel de usuario normal
+// Componente para el panel de usuario 
 function UserPanel({ navigate }) {
   return (
     <div className="user-panel">
@@ -77,20 +112,47 @@ function UserPanel({ navigate }) {
           <i className="bi bi-person-fill me-2"></i>
           Mi Perfil
         </button>
+        
         <button
           className="btn btn-secondary"
           onClick={() => navigate('/my-settings')}
         >
           <i className="bi bi-sliders me-2"></i>
-          Mis Configuraciones
+          Notificaciones
         </button>
+        
         <button
           className="btn btn-success"
           onClick={() => navigate('/my-activity')}
         >
           <i className="bi bi-activity me-2"></i>
-          Mi Actividad
+          Seguimiento de gastos
         </button>
+        
+        <button
+          className="btn btn-info"
+          onClick={() => navigate('/explorar-servicios')}
+        >
+          <i className="bi bi-search me-2"></i>
+          Exploración y suscripción a servicios
+        </button>
+        
+        <button
+          className="btn btn-warning"
+          onClick={() => navigate('/mis-suscripciones')}
+        >
+          <i className="bi bi-card-checklist me-2"></i>
+          Gestión de suscripciones
+        </button>
+      
+        <button
+          className="btn btn-dark"
+          onClick={() => navigate('/metodos-pago')}
+        >
+          <i className="bi bi-credit-card me-2"></i>
+          Métodos de pago
+        </button>
+        
       </div>
     </div>
   )
