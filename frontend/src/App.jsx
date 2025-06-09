@@ -9,7 +9,11 @@ import GestionUsers from './components/Dashboard/gestionUsers'
 import Suscripciones from './services/supscripciones' 
 import Servicios from './services/servicios'
 import UsuarioSus from './pages/usuariosus' 
-import Pcontrol from './pages/pcontrol' // Importar el componente de Panel de Control
+import Pcontrol from './pages/pcontrol'
+import Esuscripciones from './services/Esuscripciones'
+import Notificaciones from './services/Notificaciones'
+import MetodosPago from './services/MetodosPago'
+import Seguimiento from './services/seguimiento'
 
 export default function App() {
   const { user, isAdmin } = useAuten()
@@ -52,6 +56,32 @@ export default function App() {
         path="/panel-control" 
         element={
           user && isAdmin() ? <Pcontrol /> : <Navigate to="/dashboard" />
+        }
+      />
+      <Route 
+        path="/esuscripciones" 
+        element={
+          user && !isAdmin() ? <Esuscripciones /> : <Navigate to="/dashboard" />
+        }
+      />
+      <Route 
+        path="/notificaciones" 
+        element={
+          user ? <Notificaciones /> : <Navigate to="/login" />
+        }
+      />
+
+      <Route
+        path="/metodos-pago" 
+        element={
+          user ? <MetodosPago /> : <Navigate to="/login" />
+        }
+      />
+
+      <Route
+        path="/seguimiento" 
+        element={
+          user ? <Seguimiento /> : <Navigate to="/login" />
         }
       />
 
