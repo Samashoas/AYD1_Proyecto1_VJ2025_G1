@@ -5,7 +5,11 @@ import Register from './components/FuncSistemas/register'
 import Dashboard from './components/Dashboard/dashboard'
 import Perfil from './components/FuncSistemas/perfil'
 import ContraOlvidada from './components/FuncSistemas/contraolvidada'
-import GestionUsers from './components/Dashboard/gestionUsers' // Asegúrate de que la ruta es correcta
+import GestionUsers from './components/Dashboard/gestionUsers'
+import Suscripciones from './services/supscripciones' 
+import Servicios from './services/servicios'
+import UsuarioSus from './pages/usuariosus' 
+import Pcontrol from './pages/pcontrol' // Importar el componente de Panel de Control
 
 export default function App() {
   const { user, isAdmin } = useAuten()
@@ -19,7 +23,6 @@ export default function App() {
       <Route path="/dashboard" element={user ? <Dashboard /> : <Navigate to="/login" />} />
       <Route path="/profile" element={user ? <Perfil /> : <Navigate to="/login" />} />
       
-      {/* Nueva ruta para gestión de usuarios */}
       <Route 
         path="/gestionUsers" 
         element={
@@ -27,7 +30,34 @@ export default function App() {
         } 
       />
       
+      <Route 
+        path="/suscripciones" 
+        element={
+          user && isAdmin() ? <Suscripciones /> : <Navigate to="/dashboard" />
+        } 
+      />
+      <Route 
+        path="/servicios" 
+        element={
+          user && isAdmin() ? <Servicios /> : <Navigate to="/dashboard" />
+        } 
+      />
+      <Route 
+      path="/mis-suscripciones" 
+      element={
+        user && !isAdmin() ? <UsuarioSus /> : <Navigate to="/login" />
+      }
+      />
+      <Route
+        path="/panel-control" 
+        element={
+          user && isAdmin() ? <Pcontrol /> : <Navigate to="/dashboard" />
+        }
+      />
+
       <Route path="*" element={<Navigate to={user ? "/dashboard" : "/login"} />} />
+
+      
     </Routes>
   )
 }
