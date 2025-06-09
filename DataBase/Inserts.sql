@@ -24,6 +24,10 @@ INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (4, 'APRENDIZAJE');
 INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (5, 'PRODUCTIVIDAD');
 INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (6, 'DESARROLLO');
 INSERT INTO CATEGORIA_SERVICIO (id, nombre) VALUES (7, 'SEGURIDAD');
+--ESTADO SUSCRIPCION
+INSERT INTO ESTADO_SUSCRIPCION (id, nombre) VALUES (1, 'ACTIVA');
+INSERT INTO ESTADO_SUSCRIPCION (id, nombre) VALUES (2, 'INACTIVA');
+INSERT INTO ESTADO_SUSCRIPCION (id, nombre) VALUES (3, 'CANCELADA');
 --TIPO_SERVICIO
 INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio) VALUES (tipo_servicio_seq.NEXTVAL, 'SPOTIFY', 'Servicio de música en streaming',1);
 INSERT INTO TIPO_SERVICIO (id, nombre, descripccion, id_categioria_servicio) VALUES (tipo_servicio_seq.NEXTVAL, 'NETFLIX', 'Servicio de streaming de películas y series',2);
