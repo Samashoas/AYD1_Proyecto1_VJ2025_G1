@@ -411,6 +411,241 @@ def confirm_password_reset():
     except Exception as e:
         return jsonify({'error': f'Error en el servidor: {str(e)}'}), 500
 
+# Parte de la gestión del perfil (y verificar correo jaja):
+# Middleware para verificar token JWT
+def verify_token(token):
+    try:
+        payload = jwt.decode(token, app.config['SECRET_KEY'], algorithms=['HS256'])
+        return payload
+    except jwt.ExpiredSignatureError:
+        return None
+    except jwt.InvalidTokenError:
+        return None
+
+# Obtener información del perfil del usuario logueado
+@app.route('/api/user/profile', methods=['GET'])
+def get_user_profile():
+    try:
+        # Verificar token
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.split(' ')[1]
+        payload = verify_token(token)
+        
+        if not payload:
+            return jsonify({'error': 'Token inválido o expirado'}), 401
+        
+        user_id = payload['user_id']
+        
+        # Consultar información del usuario
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    u.id,
+                    u.nombre,
+                    u.apellido,
+                    iu.correo,
+                    iu.nombre_usuario,
+                    iu.verificado,
+                    u.activo,
+                    u.habilitado,
+                    t.numero,
+                    e.codigo,
+                    iu.id_pais,
+                    t.id_extension,
+                    p.nombre AS pais,
+                    u.creation_date,
+                    u.update_date
+                FROM USUARIO u
+                JOIN INFO_USUARIO iu ON u.id_info_usuario = iu.id
+                JOIN TELEFONO t ON iu.id_telefono = t.id
+                JOIN EXTENSION e ON t.id_extension = e.id
+                JOIN PAIS p ON iu.id_pais = p.id
+                WHERE u.id = :user_id AND u.habilitado = 1
+            """, {'user_id': user_id})
+            
+            row = cursor.fetchone()
+            if not row:
+                return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+            columns = [col[0].lower() for col in cursor.description]
+            user_dict = dict(zip(columns, row))
+            
+            user_data = {
+                'id': user_dict['id'],
+                'nombre': user_dict['nombre'],
+                'apellido': user_dict['apellido'],
+                'email': user_dict['correo'],
+                'username': user_dict['nombre_usuario'],
+                'verificado': bool(user_dict['verificado']),
+                'activo': bool(user_dict['activo']),
+                'habilitado': bool(user_dict['habilitado']),
+                'telefono': user_dict['numero'],
+                'codigo_pais': user_dict['codigo'],
+                'id_pais': user_dict['id_pais'],
+                'id_extension': user_dict['id_extension'],
+                'pais': user_dict['pais'],
+                'fecha_registro': user_dict['creation_date'].isoformat() if user_dict['creation_date'] else None,
+                'fecha_actualizacion': user_dict['update_date'].isoformat() if user_dict['update_date'] else None
+            }
+            
+            return jsonify({'user': user_data}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener perfil: {str(e)}'}), 500
+
+# Actualizar información del perfil del usuario
+@app.route('/api/user/profile', methods=['PUT'])
+def update_user_profile():
+    try:
+        # Verificar token
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.split(' ')[1]
+        payload = verify_token(token)
+        
+        if not payload:
+            return jsonify({'error': 'Token inválido o expirado'}), 401
+        
+        user_id = payload['user_id']
+        data = request.json
+        
+        required_fields = ['nombre', 'apellido', 'correo', 'nombre_usuario', 'id_pais', 'numero', 'id_extension']
+        
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Campo {field} es requerido'}), 400
+        
+        # Obtener contraseña actual si no se proporciona nueva
+        password_to_use = data.get('password')
+        if not password_to_use:
+            info_usuario = INFO_USUARIO.query.join(USUARIO).filter(USUARIO.id == user_id).first()
+            if not info_usuario:
+                return jsonify({'error': 'Usuario no encontrado'}), 404
+            password_to_use = info_usuario.user_password
+        else:
+            # Encriptar nueva contraseña
+            password_to_use = bcrypt.generate_password_hash(password_to_use).decode('utf-8')
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.callproc('sp_update_user_info', [
+                user_id,
+                data['nombre'],
+                data['apellido'],
+                data['correo'],
+                data['nombre_usuario'],
+                password_to_use,
+                data.get('verificado', 0),  # Mantenemos el estado actual de verificación
+                data['numero'],
+                data['id_pais'],
+                data['id_extension']
+            ])
+            conn.commit()
+            
+            return jsonify({'message': 'Perfil actualizado exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            
+            if error.code == 20001:
+                return jsonify({'error': 'El correo electrónico ya está en uso'}), 400
+            elif error.code == 20002:
+                return jsonify({'error': 'El nombre de usuario ya está en uso'}), 400
+            else:
+                return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+                
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al actualizar perfil: {str(e)}'}), 500
+
+# Verificar correo electrónico del usuario logueado
+@app.route('/api/user/verify-email', methods=['PUT'])
+def verify_user_email():
+    try:
+        # Verificar token
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.split(' ')[1]
+        payload = verify_token(token)
+        
+        if not payload:
+            return jsonify({'error': 'Token inválido o expirado'}), 401
+        
+        user_id = payload['user_id']
+        
+        # Buscar al usuario por ID
+        usuario = USUARIO.query.filter_by(id=user_id, habilitado=1).first()
+        
+        if not usuario:
+            return jsonify({'error': 'Usuario no encontrado'}), 404
+            
+        info_usuario = INFO_USUARIO.query.filter_by(id=usuario.id_info_usuario).first()
+        
+        if not info_usuario:
+            return jsonify({'error': 'Información de usuario no encontrada'}), 404
+            
+        # Verificar si ya está verificado
+        if info_usuario.verificado == 1:
+            return jsonify({'message': 'Tu cuenta ya ha sido verificada'}), 200
+            
+        # Obtener datos de teléfono
+        telefono = TELEFONO.query.filter_by(id=info_usuario.id_telefono).first()
+        
+        # Actualizar estado usando el procedimiento almacenado
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Usamos el procedimiento sp_update_user_info para actualizar solo el campo verificado
+            cursor.callproc('sp_update_user_info', [
+                usuario.id,                  # ID de usuario
+                usuario.nombre,              # Mantener nombre actual
+                usuario.apellido,            # Mantener apellido actual
+                info_usuario.correo,         # Mantener correo actual
+                info_usuario.nombre_usuario, # Mantener nombre de usuario actual
+                info_usuario.user_password,  # Mantener contraseña actual
+                1,                           # Cambiar verificado a 1
+                telefono.numero,             # Mantener número actual
+                info_usuario.id_pais,        # Mantener país actual
+                telefono.id_extension        # Mantener extensión actual
+            ])
+            conn.commit()
+            
+            return jsonify({'message': 'Correo verificado exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al verificar correo: {str(e)}'}), 500
+
+
 '''
 Endpoints administrador - Gestión de usuarios
 '''
