@@ -1569,6 +1569,187 @@ def delete_service_logically(service_id):
         return jsonify({'error': f'Error al eliminar servicio: {str(e)}'}), 500
 
 '''
+Endpoints administrador - Panel de control (4 gráficas principales)
+'''
+# Obtener número de usuarios
+@app.route('/api/admin/metrics/users-count', methods=['GET'])
+def get_users_count():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Usuarios por mes en los últimos 6 meses
+            cursor.execute("""
+                SELECT 
+                    TO_CHAR(creation_date, 'YYYY-MM') as mes,
+                    COUNT(*) as total_usuarios
+                FROM USUARIO 
+                WHERE habilitado = 1 
+                AND creation_date >= ADD_MONTHS(SYSDATE, -6)
+                GROUP BY TO_CHAR(creation_date, 'YYYY-MM')
+                ORDER BY mes
+            """)
+            
+            data = []
+            for row in cursor.fetchall():
+                if row[0]:  # Verificar que el mes no sea nulo
+                    year, month = row[0].split('-')
+                    month_names = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+                                  'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+                    month_name = month_names[int(month) - 1]
+                    
+                    data.append({
+                        'mes': f"{month_name} {year}",
+                        'usuarios': row[1]
+                    })
+            return jsonify({'data': data}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener usuarios: {str(e)}'}), 500
+
+# Obtener servicios más suscritos
+@app.route('/api/admin/metrics/top-services', methods=['GET'])
+def get_top_subscribed_services():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Obtener servicios con más variaciones de precio (simulando suscripciones)
+            cursor.execute("""
+                SELECT 
+                    ts.nombre as servicio_nombre,
+                    COUNT(s.id) as total_suscripciones,
+                    AVG(s.precio_suscripcion) as precio_promedio
+                FROM SERVICIO s
+                JOIN TIPO_SERVICIO ts ON s.id_tipo_servicio = ts.id
+                WHERE s.habilitado = 1
+                GROUP BY ts.nombre
+                ORDER BY total_suscripciones DESC, precio_promedio DESC
+                FETCH FIRST 5 ROWS ONLY
+            """)
+            
+            data = []
+            for row in cursor.fetchall():
+                data.append({
+                    'servicio': row[0],
+                    'suscripciones': row[1],  # Simular más suscripciones
+                    'precio': float(row[2])
+                })
+            
+            return jsonify({'data': data}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener servicios suscritos: {str(e)}'}), 500
+
+# Obtener ingresos por mes
+@app.route('/api/admin/metrics/monthly-revenue', methods=['GET'])
+def get_monthly_revenue():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Calcular ingresos estimados basados en servicios
+            cursor.execute("""
+                SELECT 
+                    TO_CHAR(s.creation_date, 'YYYY-MM') as mes,
+                    SUM(s.precio_suscripcion) as ingresos_estimados
+                FROM SERVICIO s
+                WHERE s.habilitado = 1
+                AND s.creation_date >= ADD_MONTHS(SYSDATE, -6)
+                GROUP BY TO_CHAR(s.creation_date, 'YYYY-MM')
+                ORDER BY mes
+            """)
+            
+            data = []
+            for row in cursor.fetchall():
+                if row[0]:  # Verificar que el mes no sea nulo
+                    year, month = row[0].split('-')
+                    month_names = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+                                  'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+                    month_name = month_names[int(month) - 1]
+                    
+                    data.append({
+                        'mes': f"{month_name} {year}",
+                        'ingresos': float(row[1]) if row[1] else 0
+                    })            
+            return jsonify({'data': data}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener ingresos: {str(e)}'}), 500
+
+# Obtener suscripciones activas/inactivas
+@app.route('/api/admin/metrics/subscriptions-status', methods=['GET'])
+def get_subscriptions_status():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    CASE 
+                        WHEN u.activo = 1 THEN 'Activas'
+                        ELSE 'Inactivas'
+                    END as estado,
+                    COUNT(*) as total
+                FROM USUARIO u
+                WHERE u.habilitado = 1
+                GROUP BY 
+                    CASE 
+                        WHEN u.activo = 1 THEN 'Activas'
+                        ELSE 'Inactivas'
+                    END
+                ORDER BY total DESC
+            """)
+            
+            data = []
+            for row in cursor.fetchall():
+                data.append({
+                    'estado': row[0],
+                    'cantidad': row[1]
+                })
+            
+            return jsonify({'data': data}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener estado de suscripciones: {str(e)}'}), 500
+
+'''
 Endpoints extras(?)
 '''
 # Endpoint para obtener países

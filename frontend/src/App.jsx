@@ -39,7 +39,7 @@ export default function App() {
         } 
       />
       <Route 
-        path="/servicios" 
+        path="/admin/services" 
         element={
           user && isAdmin() ? <Servicios /> : <Navigate to="/dashboard" />
         } 
