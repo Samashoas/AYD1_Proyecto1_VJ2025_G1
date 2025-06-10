@@ -87,7 +87,7 @@ function AdminPanel({ navigate }) {
 
         <button 
           className="btn btn-secondary"
-          onClick={handleDescargarReportes}
+          onClick={() => navigate('/reports')}
         >
           <i className="bi bi-file-earmark-bar-graph me-2"></i>
           Generar Reporte

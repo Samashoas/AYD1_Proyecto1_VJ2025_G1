@@ -14,6 +14,7 @@ import Esuscripciones from './services/Esuscripciones'
 import Notificaciones from './services/Notificaciones'
 import MetodosPago from './services/MetodosPago'
 import Seguimiento from './services/seguimiento'
+import Reports from './components/reportes'
 
 export default function App() {
   const { user, isAdmin } = useAuten()
@@ -42,6 +43,12 @@ export default function App() {
         path="/admin/services" 
         element={
           user && isAdmin() ? <Servicios /> : <Navigate to="/dashboard" />
+        } 
+      />
+      <Route 
+        path="/reports" 
+        element={
+          user && isAdmin() ? <Reports /> : <Navigate to="/dashboard" />
         } 
       />
       <Route 
