@@ -34,7 +34,7 @@ class EXTENSION(db.Model):
 class TELEFONO(db.Model):
     __tablename__ = 'TELEFONO'
     id = db.Column(db.Integer, primary_key=True)
-    numero = db.Column(db.String(10), nullable=False)
+    numero = db.Column(db.Numeric(10), nullable=False)  # Cambiado a Numeric para coincidir con BD
     id_extension = db.Column(db.Integer, db.ForeignKey('EXTENSION.id'), nullable=False)
 
 class INFO_USUARIO(db.Model):
@@ -58,31 +58,106 @@ class USUARIO(db.Model):
     creation_date = db.Column(db.DateTime, default=func.sysdate())
     update_date = db.Column(db.DateTime, default=func.sysdate(), onupdate=func.sysdate())
 
-class METODO_PAGO(db.Model):
-    __tablename__ = 'METODO_PAGO'
+class CATEGORIA_SERVICIO(db.Model):
+    __tablename__ = 'CATEGORIA_SERVICIO'
     id = db.Column(db.Integer, primary_key=True)
-    nombre = db.Column(db.String(15), nullable=False)
+    nombre = db.Column(db.String(20), nullable=False)
+
+class TIEMPO_SERVICIO(db.Model):
+    __tablename__ = 'TIEMPO_SERVICIO'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(20), nullable=False)
 
 class TIPO_SERVICIO(db.Model):
     __tablename__ = 'TIPO_SERVICIO'
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(50), nullable=False)
+    descripccion = db.Column(db.String(255), nullable=False)
+    id_categioria_servicio = db.Column(db.Integer, db.ForeignKey('CATEGORIA_SERVICIO.id'), nullable=False)
 
 class SERVICIO(db.Model):
     __tablename__ = 'SERVICIO'
     id = db.Column(db.Integer, primary_key=True)
-    precio_suscripcion = db.Column(db.Float, nullable=False)
-    plan = db.Column(db.String(20), nullable=False)
-    TIPO_SERVICIO_id = db.Column(db.Integer, db.ForeignKey('TIPO_SERVICIO.id'), nullable=False)
+    precio_suscripcion = db.Column(db.Numeric, nullable=False)  # Cambiado de Float a Numeric
+    id_tiempo_servicio = db.Column(db.Integer, db.ForeignKey('TIEMPO_SERVICIO.id'), nullable=False)
+    id_tipo_servicio = db.Column(db.Integer, db.ForeignKey('TIPO_SERVICIO.id'), nullable=False)
+    habilitado = db.Column(db.Integer, nullable=False, default=1)
+    creation_date = db.Column(db.DateTime, default=func.sysdate())
+    update_date = db.Column(db.DateTime, default=func.sysdate(), onupdate=func.sysdate())
+
+class ESTADO_SUSCRIPCION(db.Model):
+    __tablename__ = 'ESTADO_SUSCRIPCION'
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(20), nullable=False)
+
+class TARJETAS(db.Model):
+    __tablename__ = 'TARJETAS'
+    ID = db.Column(db.Integer, primary_key=True)
+    PROPIETARIO = db.Column(db.String(50), nullable=False)
+    NUMERO_TARJETA = db.Column(db.String(16), nullable=False)
+    TIPO_TARJETA = db.Column(db.String(1), nullable=False)
+    CCV = db.Column(db.Integer, nullable=False)
+    FECHA_EXPIRACION = db.Column(db.Date, nullable=False)
+    id_usuario = db.Column(db.Integer, db.ForeignKey('USUARIO.id'), nullable=False)
+
+class METODO_PAGO(db.Model):
+    __tablename__ = 'METODO_PAGO'
+    ID = db.Column(db.Integer, primary_key=True)
+    id_tarjeta = db.Column(db.Integer, db.ForeignKey('TARJETAS.ID'), nullable=False)
+
+class CARTERA(db.Model):
+    __tablename__ = 'CARTERA'
+    ID = db.Column(db.Integer, primary_key=True)
+    MONTO = db.Column(db.Numeric(10, 2), nullable=False)
+    id_usuario = db.Column(db.Integer, db.ForeignKey('USUARIO.id'), nullable=False)
+
+class OPCIONES_PAGO(db.Model):
+    __tablename__ = 'OPCIONES_PAGO'
+    ID = db.Column(db.Integer, primary_key=True)
+    NOMBRE = db.Column(db.String(20), nullable=False)
+    id_cartera = db.Column(db.Integer, db.ForeignKey('CARTERA.ID'), nullable=True)
+    id_metodo_pago = db.Column(db.Integer, db.ForeignKey('METODO_PAGO.ID'), nullable=True)
+
+class HISTORIAL_RECARGAS(db.Model):
+    __tablename__ = 'HISTORIAL_RECARGAS'
+    ID = db.Column(db.Integer, primary_key=True)
+    FECHA = db.Column(db.Date, nullable=False)
+    MONTO = db.Column(db.Numeric(10, 2), nullable=False)
+    id_cartera = db.Column(db.Integer, db.ForeignKey('CARTERA.ID'), nullable=False)
+    id_metodo_pago = db.Column(db.Integer, db.ForeignKey('METODO_PAGO.ID'), nullable=False)
+
+class HISTORIAL_TRANSACCION(db.Model):
+    __tablename__ = 'HISTORIAL_TRANSACCION'
+    ID = db.Column(db.Integer, primary_key=True)
+    FECHA = db.Column(db.Date, nullable=False)
+    MONTO = db.Column(db.Numeric(10, 2), nullable=False)
+    id_opciones_pago = db.Column(db.Integer, db.ForeignKey('OPCIONES_PAGO.ID'), nullable=False)
 
 class SUSCRIPCION(db.Model):
     __tablename__ = 'SUSCRIPCION'
     id = db.Column(db.Integer, primary_key=True)
-    fecha_inicio = db.Column(db.DateTime, nullable=False)
-    fecha_fin = db.Column(db.DateTime, nullable=True)
-    USUARIO_id = db.Column(db.Integer, db.ForeignKey('USUARIO.id'), nullable=False)
-    SERVICIO_id = db.Column(db.Integer, db.ForeignKey('SERVICIO.id'), nullable=False)
-    METODO_PAGO_id = db.Column(db.Integer, db.ForeignKey('METODO_PAGO.id'), nullable=False)
+    fecha_inicio = db.Column(db.Date, nullable=False)
+    fecha_venc = db.Column(db.Date, nullable=False)  # Cambiado de fecha_fin a fecha_venc
+    id_usuario = db.Column(db.Integer, db.ForeignKey('USUARIO.id'), nullable=False)
+    id_servicio = db.Column(db.Integer, db.ForeignKey('SERVICIO.id'), nullable=False)
+    id_estado_suscripcion = db.Column(db.Integer, db.ForeignKey('ESTADO_SUSCRIPCION.id'), nullable=False)
+    id_opciones_pago = db.Column(db.Integer, db.ForeignKey('OPCIONES_PAGO.ID'), nullable=False)
+
+class HISTORIAL_SUSCRIPCION(db.Model):
+    __tablename__ = 'HISTORIAL_SUSCRIPCION'
+    ID = db.Column(db.Integer, primary_key=True)
+    FECHA = db.Column(db.Date, nullable=False)
+    MONTO = db.Column(db.Numeric(10, 2), nullable=False)
+    id_suscripcion = db.Column(db.Integer, db.ForeignKey('SUSCRIPCION.id'), nullable=False)
+    id_opciones_pago = db.Column(db.Integer, db.ForeignKey('OPCIONES_PAGO.ID'), nullable=False)
+
+class NOTIFICACION(db.Model):
+    __tablename__ = 'NOTIFICACION'
+    ID = db.Column(db.Integer, primary_key=True)
+    TIPO = db.Column(db.String(20), nullable=False)
+    MENSAJE = db.Column(db.String(255), nullable=False)
+    FECHA = db.Column(db.Date, default=func.sysdate())
+    id_usuario = db.Column(db.Integer, db.ForeignKey('USUARIO.id'), nullable=False)
 
 '''
 Funciones del sistema
@@ -1718,27 +1793,40 @@ def get_subscriptions_status():
         try:
             cursor.execute("""
                 SELECT 
-                    CASE 
-                        WHEN u.activo = 1 THEN 'Activas'
-                        ELSE 'Inactivas'
-                    END as estado,
-                    COUNT(*) as total
-                FROM USUARIO u
+                    es.nombre as estado_suscripcion,
+                    COUNT(s.id) as total_suscripciones
+                FROM SUSCRIPCION s
+                JOIN ESTADO_SUSCRIPCION es ON s.id_estado_suscripcion = es.id
+                JOIN USUARIO u ON s.id_usuario = u.id
                 WHERE u.habilitado = 1
-                GROUP BY 
-                    CASE 
-                        WHEN u.activo = 1 THEN 'Activas'
-                        ELSE 'Inactivas'
-                    END
-                ORDER BY total DESC
+                GROUP BY es.nombre
+                ORDER BY total_suscripciones DESC
             """)
             
             data = []
             for row in cursor.fetchall():
+                # Mapear los nombres de estados a algo más claro para la gráfica
+                estado_display = row[0]
+                if estado_display.upper() == 'ACTIVA':
+                    estado_display = 'Activas'
+                elif estado_display.upper() == 'INACTIVA':
+                    estado_display = 'Inactivas'
+                elif estado_display.upper() == 'CANCELADA':
+                    estado_display = 'Canceladas'
+                elif estado_display.upper() == 'VENCIDA':
+                    estado_display = 'Vencidas'
+                
                 data.append({
-                    'estado': row[0],
+                    'estado': estado_display,
                     'cantidad': row[1]
                 })
+            
+            # Si no hay datos, crear estructura básica para la gráfica
+            if not data:
+                data = [
+                    {'estado': 'Activas', 'cantidad': 0},
+                    {'estado': 'Inactivas', 'cantidad': 0}
+                ]
             
             return jsonify({'data': data}), 200
             
@@ -1748,7 +1836,7 @@ def get_subscriptions_status():
             
     except Exception as e:
         return jsonify({'error': f'Error al obtener estado de suscripciones: {str(e)}'}), 500
-
+    
 '''
 Endpoints extras(?)
 '''
