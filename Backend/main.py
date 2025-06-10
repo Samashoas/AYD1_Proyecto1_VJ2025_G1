@@ -900,6 +900,371 @@ def delete_user_logically(user_id):
         return jsonify({'error': f'Error al eliminar usuario: {str(e)}'}), 500
 
 '''
+Endpoints administrador - Gestión de suscripciones
+'''
+
+# Obtener todas las suscripciones del sistema
+@app.route('/api/admin/subscriptions', methods=['GET'])
+def get_all_subscriptions():
+    try:
+        # Verificar que sea admin
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        # Parámetros de filtrado opcionales
+        status_filter = request.args.get('status')
+        service_type_filter = request.args.get('service_type')
+        date_filter = request.args.get('date')
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Query base para obtener todas las suscripciones con información detallada
+            base_query = """
+                SELECT 
+                    s.id as subscription_id,
+                    s.fecha_inicio,
+                    s.fecha_venc,
+                    es.nombre as estado_suscripcion,
+                    u.id as usuario_id,
+                    u.nombre as usuario_nombre,
+                    u.apellido as usuario_apellido,
+                    iu.correo as usuario_email,
+                    iu.nombre_usuario,
+                    serv.id as servicio_id,
+                    serv.precio_suscripcion,
+                    ts.nombre as tipo_servicio_nombre,
+                    ts.descripccion as tipo_servicio_descripcion,
+                    cs.nombre as categoria_servicio,
+                    tiempo.nombre as tiempo_servicio,
+                    op.nombre as metodo_pago,
+                    s.id_opciones_pago
+                FROM SUSCRIPCION s
+                JOIN USUARIO u ON s.id_usuario = u.id
+                JOIN INFO_USUARIO iu ON u.id_info_usuario = iu.id
+                JOIN SERVICIO serv ON s.id_servicio = serv.id
+                JOIN TIPO_SERVICIO ts ON serv.id_tipo_servicio = ts.id
+                JOIN CATEGORIA_SERVICIO cs ON ts.id_categioria_servicio = cs.id
+                JOIN TIEMPO_SERVICIO tiempo ON serv.id_tiempo_servicio = tiempo.id
+                JOIN ESTADO_SUSCRIPCION es ON s.id_estado_suscripcion = es.id
+                LEFT JOIN OPCIONES_PAGO op ON s.id_opciones_pago = op.id
+                WHERE u.habilitado = 1
+            """
+            
+            # Agregar filtros dinámicamente
+            filters = []
+            params = {}
+            
+            if status_filter:
+                filters.append("es.nombre = :status_filter")
+                params['status_filter'] = status_filter
+            
+            if service_type_filter:
+                filters.append("cs.nombre = :service_type_filter")
+                params['service_type_filter'] = service_type_filter
+            
+            if date_filter:
+                # Filtrar por año-mes (formato YYYY-MM)
+                filters.append("TO_CHAR(s.fecha_venc, 'YYYY-MM') = :date_filter")
+                params['date_filter'] = date_filter
+            
+            if filters:
+                base_query += " AND " + " AND ".join(filters)
+            
+            base_query += " ORDER BY s.fecha_inicio DESC"
+            
+            cursor.execute(base_query, params)
+            
+            columns = [col[0].lower() for col in cursor.description]
+            subscriptions = []
+            
+            for row in cursor.fetchall():
+                sub_dict = dict(zip(columns, row))
+                subscriptions.append({
+                    'id': sub_dict['subscription_id'],
+                    'fecha_inicio': sub_dict['fecha_inicio'].isoformat() if sub_dict['fecha_inicio'] else None,
+                    'fecha_vencimiento': sub_dict['fecha_venc'].isoformat() if sub_dict['fecha_venc'] else None,
+                    'estado': sub_dict['estado_suscripcion'],
+                    'usuario': {
+                        'id': sub_dict['usuario_id'],
+                        'nombre': sub_dict['usuario_nombre'],
+                        'apellido': sub_dict['usuario_apellido'],
+                        'email': sub_dict['usuario_email'],
+                        'username': sub_dict['nombre_usuario']
+                    },
+                    'servicio': {
+                        'id': sub_dict['servicio_id'],
+                        'precio': float(sub_dict['precio_suscripcion']),
+                        'tipo_servicio': sub_dict['tipo_servicio_nombre'],
+                        'descripcion': sub_dict['tipo_servicio_descripcion'],
+                        'categoria': sub_dict['categoria_servicio'],
+                        'duracion': sub_dict['tiempo_servicio']
+                    },
+                    'metodo_pago': sub_dict['metodo_pago'] or 'No especificado',
+                    'id_opciones_pago': sub_dict['id_opciones_pago']
+                })
+            
+            return jsonify({
+                'subscriptions': subscriptions,
+                'total': len(subscriptions)
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener suscripciones: {str(e)}'}), 500
+
+# Obtener estadísticas de suscripciones
+@app.route('/api/admin/subscriptions/stats', methods=['GET'])
+def get_subscription_stats():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Total de suscripciones por estado
+            cursor.execute("""
+                SELECT 
+                    es.nombre as estado,
+                    COUNT(s.id) as total
+                FROM SUSCRIPCION s
+                JOIN ESTADO_SUSCRIPCION es ON s.id_estado_suscripcion = es.id
+                JOIN USUARIO u ON s.id_usuario = u.id
+                WHERE u.habilitado = 1
+                GROUP BY es.nombre
+                ORDER BY total DESC
+            """)
+            
+            states_stats = []
+            for row in cursor.fetchall():
+                states_stats.append({
+                    'estado': row[0],
+                    'total': row[1]
+                })
+            
+            # Total de suscripciones por categoría
+            cursor.execute("""
+                SELECT 
+                    cs.nombre as categoria,
+                    COUNT(s.id) as total,
+                    SUM(serv.precio_suscripcion) as ingresos_totales
+                FROM SUSCRIPCION s
+                JOIN SERVICIO serv ON s.id_servicio = serv.id
+                JOIN TIPO_SERVICIO ts ON serv.id_tipo_servicio = ts.id
+                JOIN CATEGORIA_SERVICIO cs ON ts.id_categioria_servicio = cs.id
+                JOIN USUARIO u ON s.id_usuario = u.id
+                JOIN ESTADO_SUSCRIPCION es ON s.id_estado_suscripcion = es.id
+                WHERE u.habilitado = 1 AND es.nombre = 'ACTIVA'
+                GROUP BY cs.nombre
+                ORDER BY total DESC
+            """)
+            
+            categories_stats = []
+            for row in cursor.fetchall():
+                categories_stats.append({
+                    'categoria': row[0],
+                    'total': row[1],
+                    'ingresos': float(row[2]) if row[2] else 0
+                })
+            
+            # Suscripciones próximas a vencer (en los próximos 30 días)
+            cursor.execute("""
+                SELECT COUNT(s.id) as total_expiring
+                FROM SUSCRIPCION s
+                JOIN USUARIO u ON s.id_usuario = u.id
+                JOIN ESTADO_SUSCRIPCION es ON s.id_estado_suscripcion = es.id
+                WHERE u.habilitado = 1 
+                AND es.nombre = 'ACTIVA'
+                AND s.fecha_venc BETWEEN SYSDATE AND SYSDATE + 30
+            """)
+            
+            expiring_count = cursor.fetchone()[0]
+            
+            return jsonify({
+                'by_status': states_stats,
+                'by_category': categories_stats,
+                'expiring_soon': expiring_count
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener estadísticas: {str(e)}'}), 500
+
+# Obtener una suscripción específica
+@app.route('/api/admin/subscriptions/<int:subscription_id>', methods=['GET'])
+def get_subscription_by_id(subscription_id):
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    s.id,
+                    s.fecha_inicio,
+                    s.fecha_venc,
+                    s.id_usuario,
+                    s.id_servicio,
+                    s.id_estado_suscripcion,
+                    s.id_opciones_pago,
+                    es.nombre as estado_nombre,
+                    u.nombre as usuario_nombre,
+                    u.apellido as usuario_apellido,
+                    iu.correo as usuario_email,
+                    ts.nombre as tipo_servicio,
+                    cs.nombre as categoria_servicio
+                FROM SUSCRIPCION s
+                JOIN ESTADO_SUSCRIPCION es ON s.id_estado_suscripcion = es.id
+                JOIN USUARIO u ON s.id_usuario = u.id
+                JOIN INFO_USUARIO iu ON u.id_info_usuario = iu.id
+                JOIN SERVICIO serv ON s.id_servicio = serv.id
+                JOIN TIPO_SERVICIO ts ON serv.id_tipo_servicio = ts.id
+                JOIN CATEGORIA_SERVICIO cs ON ts.id_categioria_servicio = cs.id
+                WHERE s.id = :subscription_id AND u.habilitado = 1
+            """, {'subscription_id': subscription_id})
+            
+            row = cursor.fetchone()
+            if not row:
+                return jsonify({'error': 'Suscripción no encontrada'}), 404
+            
+            columns = [col[0].lower() for col in cursor.description]
+            sub_dict = dict(zip(columns, row))
+            
+            subscription_data = {
+                'id': sub_dict['id'],
+                'fecha_inicio': sub_dict['fecha_inicio'].isoformat() if sub_dict['fecha_inicio'] else None,
+                'fecha_vencimiento': sub_dict['fecha_venc'].isoformat() if sub_dict['fecha_venc'] else None,
+                'id_usuario': sub_dict['id_usuario'],
+                'id_servicio': sub_dict['id_servicio'],
+                'id_estado': sub_dict['id_estado_suscripcion'],
+                'id_opciones_pago': sub_dict['id_opciones_pago'],
+                'estado': sub_dict['estado_nombre'],
+                'usuario_nombre': sub_dict['usuario_nombre'],
+                'usuario_apellido': sub_dict['usuario_apellido'],
+                'usuario_email': sub_dict['usuario_email'],
+                'tipo_servicio': sub_dict['tipo_servicio'],
+                'categoria_servicio': sub_dict['categoria_servicio']
+            }
+            
+            return jsonify({'subscription': subscription_data}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener suscripción: {str(e)}'}), 500
+
+# Actualizar estado de suscripción
+@app.route('/api/admin/subscriptions/<int:subscription_id>/status', methods=['PUT'])
+def update_subscription_status(subscription_id):
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        data = request.json
+        if 'estado_id' not in data:
+            return jsonify({'error': 'Estado es requerido'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que la suscripción existe
+            cursor.execute("""
+                SELECT COUNT(*) FROM SUSCRIPCION s
+                JOIN USUARIO u ON s.id_usuario = u.id
+                WHERE s.id = :subscription_id AND u.habilitado = 1
+            """, {'subscription_id': subscription_id})
+            
+            if cursor.fetchone()[0] == 0:
+                return jsonify({'error': 'Suscripción no encontrada'}), 404
+            
+            # Actualizar estado
+            cursor.execute("""
+                UPDATE SUSCRIPCION 
+                SET id_estado_suscripcion = :estado_id
+                WHERE id = :subscription_id
+            """, {
+                'estado_id': data['estado_id'],
+                'subscription_id': subscription_id
+            })
+            
+            conn.commit()
+            
+            return jsonify({'message': 'Estado de suscripción actualizado exitosamente'}), 200
+            
+        except cx_Oracle.DatabaseError as e:
+            error, = e.args
+            conn.rollback()
+            return jsonify({'error': f'Error en la base de datos: {error.message}'}), 500
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al actualizar estado: {str(e)}'}), 500
+
+# Obtener opciones para filtros
+@app.route('/api/admin/subscriptions/filter-options', methods=['GET'])
+def get_filter_options():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Obtener estados de suscripción
+            cursor.execute("SELECT id, nombre FROM ESTADO_SUSCRIPCION ORDER BY nombre")
+            estados = []
+            for row in cursor.fetchall():
+                estados.append({
+                    'id': row[0],
+                    'nombre': row[1]
+                })
+            
+            # Obtener categorías de servicio
+            cursor.execute("SELECT id, nombre FROM CATEGORIA_SERVICIO ORDER BY nombre")
+            categorias = []
+            for row in cursor.fetchall():
+                categorias.append({
+                    'id': row[0],
+                    'nombre': row[1]
+                })
+            
+            return jsonify({
+                'estados': estados,
+                'categorias': categorias
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener opciones de filtro: {str(e)}'}), 500
+
+'''
 Endpoints administrador - Gestión de servicios
 '''
 

@@ -6,7 +6,7 @@ import Dashboard from './components/Dashboard/dashboard'
 import Perfil from './components/FuncSistemas/perfil'
 import ContraOlvidada from './components/FuncSistemas/contraolvidada'
 import GestionUsers from './components/Dashboard/gestionUsers'
-import Suscripciones from './services/supscripciones' 
+import GestionSuscripciones from './services/supscripciones' 
 import Servicios from './services/servicios'
 import UsuarioSus from './pages/usuariosus' 
 import Pcontrol from './pages/pcontrol'
@@ -33,9 +33,9 @@ export default function App() {
         } 
       />
       <Route 
-        path="/suscripciones" 
+        path="/admin/subscriptions" 
         element={
-          user && isAdmin() ? <Suscripciones /> : <Navigate to="/dashboard" />
+          user && isAdmin() ? <GestionSuscripciones /> : <Navigate to="/dashboard" />
         } 
       />
       <Route 

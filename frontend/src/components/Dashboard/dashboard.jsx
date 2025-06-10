@@ -63,7 +63,7 @@ function AdminPanel({ navigate }) {
 
         <button 
           className="btn btn-warning"
-          onClick={() => navigate('/suscripciones')}
+          onClick={() => navigate('/admin/subscriptions')}
         >
           <i className="bi bi-card-checklist me-2"></i>
           Gestionar Suscripciones
@@ -71,10 +71,10 @@ function AdminPanel({ navigate }) {
 
         <button 
           className="btn btn-info"
-          onClick={() => navigate('/servicios')}
+          onClick={() => navigate('/admin/services')}
         >
           <i className="bi bi-box-seam me-2"></i>
-          Servicios Disponibles
+          Gestionar Servicios
         </button>
 
         <button 
@@ -89,7 +89,7 @@ function AdminPanel({ navigate }) {
           className="btn btn-secondary"
           onClick={handleDescargarReportes}
         >
-          <i className="bi bi-gear-fill me-2"></i>
+          <i className="bi bi-file-earmark-bar-graph me-2"></i>
           Generar Reporte
         </button>
       </div>
