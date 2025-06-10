@@ -1,81 +1,91 @@
 import { useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useAuten } from "./Auten";
-import { Button, Form, Alert, Spinner, Row, Col } from 'react-bootstrap';
+import { Button, Form, Alert, Spinner, Row, Col, Card } from 'react-bootstrap';
+import axios from 'axios';
 
-// Lista completa de países y códigos
-const countries = [
-  { name: 'Argentina', code: '+54' },
-  { name: 'Bolivia', code: '+591' },
-  { name: 'Brasil', code: '+55' },
-  { name: 'Chile', code: '+56' },
-  { name: 'Colombia', code: '+57' },
-  { name: 'Costa Rica', code: '+506' },
-  { name: 'Cuba', code: '+53' },
-  { name: 'Ecuador', code: '+593' },
-  { name: 'El Salvador', code: '+503' },
-  { name: 'Guatemala', code: '+502' },
-  { name: 'Honduras', code: '+504' },
-  { name: 'México', code: '+52' },
-  { name: 'Nicaragua', code: '+505' },
-  { name: 'Panamá', code: '+507' },
-  { name: 'Paraguay', code: '+595' },
-  { name: 'Perú', code: '+51' },
-  { name: 'Puerto Rico', code: '+1' },
-  { name: 'República Dominicana', code: '+1' },
-  { name: 'Uruguay', code: '+598' },
-  { name: 'Venezuela', code: '+58' },
-  { name: 'Alemania', code: '+49' },
-  { name: 'Austria', code: '+43' },
-  { name: 'Bélgica', code: '+32' },
-  { name: 'España', code: '+34' },
-  { name: 'Francia', code: '+33' },
-  { name: 'Italia', code: '+39' },
-  { name: 'Portugal', code: '+351' },
-  { name: 'Reino Unido', code: '+44' },
-  { name: 'Suiza', code: '+41' },
-  { name: 'Estados Unidos', code: '+1' }
-];
+const API_URL = 'http://127.0.0.1:5000';
 
 export default function Perfil() {
   const navigate = useNavigate();
-  const { user, logout, updateUser } = useAuten();
+  const { user, logout, isAdmin } = useAuten();
   const [loading, setLoading] = useState(false);
+  const [loadingVerify, setLoadingVerify] = useState(false);
   const [success, setSuccess] = useState('');
   const [error, setError] = useState('');
-  const [usersList, setUsersList] = useState([]);
+  const [userProfile, setUserProfile] = useState(null);
   
   // Estado del formulario
   const [formData, setFormData] = useState({
-    name: '',
-    username: '',
-    email: '',
+    nombre: '',
+    apellido: '',
+    correo: '',
+    nombre_usuario: '',
     password: '',
     confirmPassword: '',
-    country: '',
-    phoneCode: '+54', // Valor por defecto Argentina
-    phoneNumber: ''
+    id_pais: 1,
+    numero: '',
+    id_extension: 1,
+    verificado: false
   });
 
-  // Cargar datos del usuario y lista de usuarios al montar el componente
+  // Mapeos para países y extensiones
+  const paisesMap = {
+    1: 'EEUU',
+    2: 'México',
+    3: 'Guatemala', 
+    4: 'El Salvador',
+    5: 'España'
+  };
+
+  const extensionesMap = {
+    1: '+1',
+    2: '+52',
+    3: '+502',
+    4: '+503', 
+    5: '+34'
+  };
+
+  // Cargar datos del perfil del usuario
   useEffect(() => {
-    if (user) {
+    if (user && !isAdmin()) {
+      loadUserProfile();
+    }
+  }, [user]);
+
+  const loadUserProfile = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.get(`${API_URL}/api/user/profile`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      const userData = response.data.user;
+      setUserProfile(userData);
+      
       setFormData({
-        name: user.name || '',
-        username: user.username || '',
-        email: user.email || '',
+        nombre: userData.nombre || '',
+        apellido: userData.apellido || '',
+        correo: userData.email || '',
+        nombre_usuario: userData.username || '',
         password: '',
         confirmPassword: '',
-        country: user.country || '',
-        phoneCode: user.phoneCode || '+54',
-        phoneNumber: user.phoneNumber || ''
+        id_pais: userData.id_pais || 1,
+        numero: userData.telefono || '',
+        id_extension: userData.id_extension || 1,
+        verificado: userData.verificado || false
       });
+      
+    } catch (error) {
+      console.error('Error loading profile:', error);
+      setError('Error al cargar el perfil');
+    } finally {
+      setLoading(false);
     }
-
-    // Obtener lista de usuarios desde localStorage
-    const storedUsers = JSON.parse(localStorage.getItem('users')) || [];
-    setUsersList(storedUsers);
-  }, [user]);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -85,21 +95,9 @@ export default function Perfil() {
     }));
   };
 
-  // Cuando selecciona un país, actualizar automáticamente el código de teléfono
-  const handleCountryChange = (e) => {
-    const countryName = e.target.value;
-    const selectedCountry = countries.find(c => c.name === countryName);
-    
-    setFormData(prev => ({
-      ...prev,
-      country: countryName,
-      phoneCode: selectedCountry ? selectedCountry.code : '+54'
-    }));
-  };
-
   const validateForm = () => {
     // Validar que todos los campos obligatorios estén completos
-    if (!formData.name || !formData.username || !formData.email || !formData.country) {
+    if (!formData.nombre || !formData.apellido || !formData.correo || !formData.nombre_usuario) {
       setError('Por favor complete todos los campos obligatorios');
       return false;
     }
@@ -110,47 +108,23 @@ export default function Perfil() {
       return false;
     }
 
+    if (formData.password && formData.password.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres');
+      return false;
+    }
+
     // Validar formato de email
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
+    if (!emailRegex.test(formData.correo)) {
       setError('Por favor ingrese un email válido');
       return false;
     }
 
-    // Validar que el email no esté en uso por otro usuario
-    const emailInUse = usersList.some(u => 
-      u.email === formData.email && u.username !== user.username
-    );
-    if (emailInUse) {
-      setError('Este correo electrónico ya está en uso');
-      return false;
-    }
-
-    // Validar que el nombre de usuario no esté en uso
-    const usernameInUse = usersList.some(u => 
-      u.username === formData.username && u.username !== user.username
-    );
-    if (usernameInUse) {
-      setError('Este nombre de usuario ya está en uso');
-      return false;
-    }
-
-    // Validar número de teléfono si se proporciona
-    if (formData.phoneNumber) {
+    // Validar número de teléfono
+    if (formData.numero) {
       const phoneRegex = /^[0-9]{7,15}$/;
-      if (!phoneRegex.test(formData.phoneNumber)) {
+      if (!phoneRegex.test(formData.numero)) {
         setError('Número de teléfono inválido (solo números, 7-15 dígitos)');
-        return false;
-      }
-
-      // Validar que el número no esté en uso
-      const phoneInUse = usersList.some(u => 
-        u.phoneCode === formData.phoneCode && 
-        u.phoneNumber === formData.phoneNumber && 
-        u.username !== user.username
-      );
-      if (phoneInUse) {
-        setError('Este número de teléfono ya está registrado');
         return false;
       }
     }
@@ -170,52 +144,190 @@ export default function Perfil() {
     }
 
     try {
-      // Preparar datos para actualizar
-      const updatedUser = {
-        ...user,
-        name: formData.name,
-        username: formData.username,
-        email: formData.email,
-        country: formData.country,
-        phoneCode: formData.phoneCode,
-        phoneNumber: formData.phoneNumber,
-        phone: `${formData.phoneCode}${formData.phoneNumber}`
+      const token = localStorage.getItem('token');
+      const updateData = {
+        nombre: formData.nombre,
+        apellido: formData.apellido,
+        correo: formData.correo,
+        nombre_usuario: formData.nombre_usuario,
+        id_pais: parseInt(formData.id_pais),
+        numero: formData.numero,
+        id_extension: parseInt(formData.id_extension)
       };
 
-      // Si se proporcionó nueva contraseña, actualizarla
-      if (formData.password) {
-        updatedUser.password = formData.password;
+      // Solo incluir password si se proporcionó una nueva
+      if (formData.password && formData.password.trim() !== '') {
+        updateData.password = formData.password;
       }
 
-      // Actualizar usuario
-      await updateUser(updatedUser);
+      await axios.put(`${API_URL}/api/user/profile`, updateData, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
       
       setSuccess('Perfil actualizado correctamente');
-      setTimeout(() => {
-      navigate(user.role === 'admin' ? '/admin/dashboard' : '/dashboard');
-    }, 1500);
-    } catch (err) {
-      setError('Error al actualizar el perfil: ' + err.message);
+      // Recargar datos del perfil
+      await loadUserProfile();
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      if (error.response?.data?.error) {
+        setError(error.response.data.error);
+      } else {
+        setError('Error al actualizar el perfil');
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  const handleVerifyEmail = async () => {
+    setError('');
+    setSuccess('');
+    setLoadingVerify(true);
+
+    try {
+      const token = localStorage.getItem('token');
+      
+      await axios.put(`${API_URL}/api/user/verify-email`, {}, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      setSuccess('¡Correo verificado exitosamente!');
+      // Recargar datos del perfil para actualizar el estado de verificación
+      await loadUserProfile();
+    } catch (error) {
+      console.error('Error verifying email:', error);
+      if (error.response?.data?.error) {
+        setError(error.response.data.error);
+      } else {
+        setError('Error al verificar el correo electrónico');
+      }
+    } finally {
+      setLoadingVerify(false);
+    }
+  };
+
+  if (isAdmin()) {
+    return (
+      <div className="container py-4">
+        <Alert variant="info">
+          Los administradores deben usar la gestión de usuarios para editar perfiles.
+          <Button variant="link" onClick={() => navigate('/admin/users')}>
+            Ir a Gestión de Usuarios
+          </Button>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (loading && !userProfile) {
+    return (
+      <div className="container py-4 text-center">
+        <Spinner animation="border" role="status">
+          <span className="visually-hidden">Cargando...</span>
+        </Spinner>
+      </div>
+    );
+  }
+
   return (
-    <div className="container mt-4" style={{ maxWidth: '800px' }}>
-      <h2 className="mb-4">Mi Perfil</h2>
-      {error && <Alert variant="danger">{error}</Alert>}
-      {success && <Alert variant="success">{success}</Alert>}
+    <div className="container py-4" style={{ maxWidth: '800px' }}>
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h2>Mi Perfil</h2>
+        <div>
+          <Button variant="secondary" onClick={() => navigate('/dashboard')} className="me-2">
+            Volver al Dashboard
+          </Button>
+          <Button variant="danger" onClick={logout}>
+            Cerrar Sesión
+          </Button>
+        </div>
+      </div>
+
+      {error && <Alert variant="danger" onClose={() => setError('')} dismissible>{error}</Alert>}
+      {success && <Alert variant="success" onClose={() => setSuccess('')} dismissible>{success}</Alert>}
+
+      {/* Estado de verificación */}
+      {userProfile && (
+        <Card className="mb-4">
+          <Card.Body>
+            <div className="d-flex justify-content-between align-items-center">
+              <div>
+                <h5 className="mb-1">Estado de Verificación</h5>
+                <p className="mb-0">
+                  Tu correo electrónico está: {' '}
+                  <span className={`badge ${formData.verificado ? 'bg-success' : 'bg-warning'}`}>
+                    {formData.verificado ? 'Verificado' : 'No Verificado'}
+                  </span>
+                </p>
+              </div>
+              {!formData.verificado && (
+                <Button 
+                  variant="primary" 
+                  onClick={handleVerifyEmail}
+                  disabled={loadingVerify}
+                >
+                  {loadingVerify ? (
+                    <>
+                      <Spinner
+                        as="span"
+                        animation="border"
+                        size="sm"
+                        role="status"
+                        aria-hidden="true"
+                        className="me-2"
+                      />
+                      Verificando...
+                    </>
+                  ) : (
+                    'Verificar Correo'
+                  )}
+                </Button>
+              )}
+            </div>
+          </Card.Body>
+        </Card>
+      )}
 
       <Form onSubmit={handleSubmit}>
         <Row>
           <Col md={6}>
             <Form.Group className="mb-3">
-              <Form.Label>Nombre Completo *</Form.Label>
+              <Form.Label>Nombre *</Form.Label>
               <Form.Control
                 type="text"
-                name="name"
-                value={formData.name}
+                name="nombre"
+                value={formData.nombre}
+                onChange={handleChange}
+                required
+              />
+            </Form.Group>
+          </Col>
+          <Col md={6}>
+            <Form.Group className="mb-3">
+              <Form.Label>Apellido *</Form.Label>
+              <Form.Control
+                type="text"
+                name="apellido"
+                value={formData.apellido}
+                onChange={handleChange}
+                required
+              />
+            </Form.Group>
+          </Col>
+        </Row>
+
+        <Row>
+          <Col md={6}>
+            <Form.Group className="mb-3">
+              <Form.Label>Correo Electrónico *</Form.Label>
+              <Form.Control
+                type="email"
+                name="correo"
+                value={formData.correo}
                 onChange={handleChange}
                 required
               />
@@ -226,25 +338,14 @@ export default function Perfil() {
               <Form.Label>Nombre de Usuario *</Form.Label>
               <Form.Control
                 type="text"
-                name="username"
-                value={formData.username}
+                name="nombre_usuario"
+                value={formData.nombre_usuario}
                 onChange={handleChange}
                 required
               />
             </Form.Group>
           </Col>
         </Row>
-
-        <Form.Group className="mb-3">
-          <Form.Label>Correo Electrónico *</Form.Label>
-          <Form.Control
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-          />
-        </Form.Group>
 
         <Row>
           <Col md={6}>
@@ -274,65 +375,89 @@ export default function Perfil() {
         </Row>
 
         <Form.Group className="mb-3">
-          <Form.Label>País de Residencia *</Form.Label>
+          <Form.Label>País *</Form.Label>
           <Form.Select
-            name="country"
-            value={formData.country}
-            onChange={handleCountryChange}
+            name="id_pais"
+            value={formData.id_pais}
+            onChange={handleChange}
             required
           >
-            <option value="">Seleccione un país</option>
-            {countries.map(country => (
-              <option key={country.name} value={country.name}>{country.name}</option>
-            ))}
+            <option value={1}>EEUU</option>
+            <option value={2}>México</option>
+            <option value={3}>Guatemala</option>
+            <option value={4}>El Salvador</option>
+            <option value={5}>España</option>
           </Form.Select>
         </Form.Group>
 
         <Row>
           <Col md={3}>
             <Form.Group className="mb-3">
-              <Form.Label>Código de País</Form.Label>
+              <Form.Label>Código</Form.Label>
               <Form.Select
-                name="phoneCode"
-                value={formData.phoneCode}
+                name="id_extension"
+                value={formData.id_extension}
                 onChange={handleChange}
               >
-                {countries.map(country => (
-                  <option key={country.code} value={country.code}>
-                    {country.name} ({country.code})
-                  </option>
-                ))}
+                <option value={1}>+1</option>
+                <option value={2}>+52</option>
+                <option value={3}>+502</option>
+                <option value={4}>+503</option>
+                <option value={5}>+34</option>
               </Form.Select>
             </Form.Group>
           </Col>
           <Col md={9}>
             <Form.Group className="mb-3">
-              <Form.Label>Número de Teléfono</Form.Label>
+              <Form.Label>Número de Teléfono *</Form.Label>
               <Form.Control
                 type="tel"
-                name="phoneNumber"
-                value={formData.phoneNumber}
+                name="numero"
+                value={formData.numero}
                 onChange={handleChange}
-                placeholder="Ej: 5551234567"
+                placeholder="Ej: 12345678"
+                required
               />
             </Form.Group>
           </Col>
         </Row>
 
-        <div className="d-flex justify-content-between mt-4">
-          <Button variant="danger" onClick={logout}>
-            Cerrar Sesión
-          </Button>
+        <div className="d-flex justify-content-end mt-4">
           <Button variant="primary" type="submit" disabled={loading}>
             {loading ? (
               <>
-                <Spinner as="span" animation="border" size="sm" />
-                <span className="ms-2">Guardando...</span>
+                <Spinner as="span" animation="border" size="sm" className="me-2" />
+                Guardando...
               </>
-            ) : 'Guardar Cambios'}
+            ) : (
+              'Guardar Cambios'
+            )}
           </Button>
         </div>
       </Form>
+
+      {/* Información adicional */}
+      {userProfile && (
+        <Card className="mt-4">
+          <Card.Header>
+            <h5 className="mb-0">Información de la Cuenta</h5>
+          </Card.Header>
+          <Card.Body>
+            <Row>
+              <Col md={6}>
+                <p><strong>Fecha de Registro:</strong> {userProfile.fecha_registro ? new Date(userProfile.fecha_registro).toLocaleDateString() : 'No disponible'}</p>
+                <p><strong>Estado:</strong> <span className={`badge ${userProfile.activo ? 'bg-success' : 'bg-danger'}`}>
+                  {userProfile.activo ? 'Activo' : 'Inactivo'}
+                </span></p>
+              </Col>
+              <Col md={6}>
+                <p><strong>Última Actualización:</strong> {userProfile.fecha_actualizacion ? new Date(userProfile.fecha_actualizacion).toLocaleDateString() : 'No disponible'}</p>
+                <p><strong>País:</strong> {userProfile.pais}</p>
+              </Col>
+            </Row>
+          </Card.Body>
+        </Card>
+      )}
     </div>
   );
 }
