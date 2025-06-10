@@ -33,13 +33,6 @@ export default function App() {
         } 
       />
       <Route 
-        path="/gestionUsers" 
-        element={
-          user && isAdmin() ? <GestionUsers /> : <Navigate to="/dashboard" />
-        } 
-      />
-      
-      <Route 
         path="/suscripciones" 
         element={
           user && isAdmin() ? <Suscripciones /> : <Navigate to="/dashboard" />
