@@ -1864,6 +1864,483 @@ def get_extensiones():
     except Exception as e:
         return jsonify({'error': f'Error obteniendo extensiones: {str(e)}'}), 500
 
+'''
+Endpoints Usuario - Métodos de Pago y Cartera Digital
+'''
+
+# Obtener cartera del usuario
+@app.route('/api/user/wallet', methods=['GET'])
+def get_user_wallet():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        # Decodificar token
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if not payload:
+            return jsonify({'error': 'Token inválido'}), 401
+        
+        user_id = payload['user_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Buscar cartera del usuario
+            cursor.execute("""
+                SELECT ID, MONTO, id_usuario 
+                FROM CARTERA 
+                WHERE id_usuario = :user_id
+            """, {'user_id': user_id})
+            
+            cartera = cursor.fetchone()
+            
+            if not cartera:
+                # Crear cartera si no existe
+                cursor.execute("""
+                    INSERT INTO CARTERA (ID, MONTO, id_usuario) 
+                    VALUES (cartera_seq.NEXTVAL, 0.00, :user_id)
+                """, {'user_id': user_id})
+                conn.commit()
+                
+                # Obtener la cartera recién creada
+                cursor.execute("""
+                    SELECT ID, MONTO, id_usuario 
+                    FROM CARTERA 
+                    WHERE id_usuario = :user_id
+                """, {'user_id': user_id})
+                cartera = cursor.fetchone()
+            
+            return jsonify({
+                'wallet': {
+                    'id': cartera[0],
+                    'saldo': float(cartera[1]),
+                    'usuario_id': cartera[2]
+                }
+            }), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener cartera: {str(e)}'}), 500
+
+# Recargar cartera
+@app.route('/api/user/wallet/recharge', methods=['POST'])
+def recharge_wallet():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if not payload:
+            return jsonify({'error': 'Token inválido'}), 401
+        
+        user_id = payload['user_id']
+        data = request.json
+        
+        if 'monto' not in data or 'id_metodo_pago' not in data:
+            return jsonify({'error': 'Monto y método de pago son requeridos'}), 400
+        
+        monto = float(data['monto'])
+        id_metodo_pago = int(data['id_metodo_pago'])
+        
+        if monto <= 0:
+            return jsonify({'error': 'El monto debe ser mayor a 0'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que el método de pago pertenezca al usuario
+            cursor.execute("""
+                SELECT mp.ID 
+                FROM METODO_PAGO mp
+                JOIN TARJETAS t ON mp.id_tarjeta = t.ID
+                WHERE mp.ID = :metodo_id AND t.id_usuario = :user_id
+            """, {'metodo_id': id_metodo_pago, 'user_id': user_id})
+            
+            if not cursor.fetchone():
+                return jsonify({'error': 'Método de pago no válido'}), 400
+            
+            # Obtener cartera del usuario
+            cursor.execute("""
+                SELECT ID, MONTO 
+                FROM CARTERA 
+                WHERE id_usuario = :user_id
+            """, {'user_id': user_id})
+            
+            cartera = cursor.fetchone()
+            if not cartera:
+                return jsonify({'error': 'Cartera no encontrada'}), 404
+            
+            cartera_id = cartera[0]
+            saldo_actual = float(cartera[1])
+            nuevo_saldo = saldo_actual + monto
+            
+            # Actualizar saldo de la cartera
+            cursor.execute("""
+                UPDATE CARTERA 
+                SET MONTO = :nuevo_saldo 
+                WHERE ID = :cartera_id
+            """, {'nuevo_saldo': nuevo_saldo, 'cartera_id': cartera_id})
+            
+            # Registrar la recarga en el historial
+            cursor.execute("""
+                INSERT INTO HISTORIAL_RECARGAS (ID, FECHA, MONTO, id_cartera, id_metodo_pago)
+                VALUES (historial_recargas_seq.NEXTVAL, SYSDATE, :monto, :cartera_id, :metodo_id)
+            """, {
+                'monto': monto,
+                'cartera_id': cartera_id,
+                'metodo_id': id_metodo_pago
+            })
+            
+            conn.commit()
+            
+            return jsonify({
+                'message': 'Recarga exitosa',
+                'saldo_anterior': saldo_actual,
+                'saldo_nuevo': nuevo_saldo,
+                'monto_recargado': monto
+            }), 200
+            
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al recargar cartera: {str(e)}'}), 500
+
+# Obtener métodos de pago del usuario
+@app.route('/api/user/payment-methods', methods=['GET'])
+def get_user_payment_methods():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if not payload:
+            return jsonify({'error': 'Token inválido'}), 401
+        
+        user_id = payload['user_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    mp.ID as metodo_id,
+                    t.ID as tarjeta_id,
+                    t.PROPIETARIO,
+                    t.NUMERO_TARJETA,
+                    t.TIPO_TARJETA,
+                    t.FECHA_EXPIRACION
+                FROM METODO_PAGO mp
+                JOIN TARJETAS t ON mp.id_tarjeta = t.ID
+                WHERE t.id_usuario = :user_id
+                ORDER BY mp.ID DESC
+            """, {'user_id': user_id})
+            
+            metodos = []
+            for row in cursor.fetchall():
+                metodos.append({
+                    'id': row[0],
+                    'tarjeta_id': row[1],
+                    'propietario': row[2],
+                    'numero_tarjeta': f"****{row[3][-4:]}" if row[3] else "",
+                    'tipo_tarjeta': 'Visa' if row[4] == 'V' else 'MasterCard' if row[4] == 'M' else 'Otro',
+                    'fecha_expiracion': row[5].strftime('%m/%y') if row[5] else ""
+                })
+            
+            return jsonify({'metodos_pago': metodos}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener métodos de pago: {str(e)}'}), 500
+
+# Agregar método de pago (tarjeta)
+@app.route('/api/user/payment-methods', methods=['POST'])
+def add_payment_method():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if not payload:
+            return jsonify({'error': 'Token inválido'}), 401
+        
+        user_id = payload['user_id']
+        data = request.json
+        
+        required_fields = ['propietario', 'numero_tarjeta', 'tipo_tarjeta', 'ccv', 'fecha_expiracion']
+        for field in required_fields:
+            if field not in data:
+                return jsonify({'error': f'Campo {field} es requerido'}), 400
+        
+        # Validar número de tarjeta (debe ser 16 dígitos)
+        numero_tarjeta = data['numero_tarjeta'].replace(' ', '')
+        if not numero_tarjeta.isdigit() or len(numero_tarjeta) != 16:
+            return jsonify({'error': 'Número de tarjeta inválido (16 dígitos)'}), 400
+        
+        # Validar CVV (3 dígitos)
+        ccv = str(data['ccv'])
+        if not ccv.isdigit() or len(ccv) != 3:
+            return jsonify({'error': 'CVV inválido (3 dígitos)'}), 400
+        
+        # Validar tipo de tarjeta
+        tipo_tarjeta = data['tipo_tarjeta'].upper()
+        if tipo_tarjeta not in ['V', 'M']:  # V = Visa, M = MasterCard
+            return jsonify({'error': 'Tipo de tarjeta inválido (V o M)'}), 400
+        
+        # Validar fecha de expiración
+        try:
+            from datetime import datetime
+            fecha_exp = datetime.strptime(data['fecha_expiracion'], '%m/%y')
+            fecha_exp_db = fecha_exp.strftime('%Y-%m-%d')
+        except ValueError:
+            return jsonify({'error': 'Fecha de expiración inválida (MM/YY)'}), 400
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar si la tarjeta ya existe
+            cursor.execute("""
+                SELECT ID FROM TARJETAS 
+                WHERE NUMERO_TARJETA = :numero AND id_usuario = :user_id
+            """, {'numero': numero_tarjeta, 'user_id': user_id})
+            
+            if cursor.fetchone():
+                return jsonify({'error': 'Esta tarjeta ya está registrada'}), 400
+            
+            # Insertar nueva tarjeta
+            cursor.execute("""
+                INSERT INTO TARJETAS (ID, PROPIETARIO, NUMERO_TARJETA, TIPO_TARJETA, CCV, FECHA_EXPIRACION, id_usuario)
+                VALUES (tarjetas_seq.NEXTVAL, :propietario, :numero, :tipo, :ccv, TO_DATE(:fecha, 'YYYY-MM-DD'), :user_id)
+            """, {
+                'propietario': data['propietario'],
+                'numero': numero_tarjeta,
+                'tipo': tipo_tarjeta,
+                'ccv': int(ccv),
+                'fecha': fecha_exp_db,
+                'user_id': user_id
+            })
+            
+            # Obtener el ID de la tarjeta recién creada
+            cursor.execute("SELECT tarjetas_seq.CURRVAL FROM dual")
+            tarjeta_id = cursor.fetchone()[0]
+            
+            # Crear método de pago asociado
+            cursor.execute("""
+                INSERT INTO METODO_PAGO (ID, id_tarjeta)
+                VALUES (metodo_pago_seq.NEXTVAL, :tarjeta_id)
+            """, {'tarjeta_id': tarjeta_id})
+            
+            conn.commit()
+            
+            return jsonify({'message': 'Método de pago agregado exitosamente'}), 201
+            
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al agregar método de pago: {str(e)}'}), 500
+
+# Eliminar método de pago
+@app.route('/api/user/payment-methods/<int:metodo_id>', methods=['DELETE'])
+def delete_payment_method(metodo_id):
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if not payload:
+            return jsonify({'error': 'Token inválido'}), 401
+        
+        user_id = payload['user_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            # Verificar que el método de pago pertenezca al usuario
+            cursor.execute("""
+                SELECT mp.ID, mp.id_tarjeta
+                FROM METODO_PAGO mp
+                JOIN TARJETAS t ON mp.id_tarjeta = t.ID
+                WHERE mp.ID = :metodo_id AND t.id_usuario = :user_id
+            """, {'metodo_id': metodo_id, 'user_id': user_id})
+            
+            metodo = cursor.fetchone()
+            if not metodo:
+                return jsonify({'error': 'Método de pago no encontrado'}), 404
+            
+            tarjeta_id = metodo[1]
+            
+            # Eliminar método de pago
+            cursor.execute("DELETE FROM METODO_PAGO WHERE ID = :metodo_id", {'metodo_id': metodo_id})
+            
+            # Eliminar tarjeta asociada
+            cursor.execute("DELETE FROM TARJETAS WHERE ID = :tarjeta_id", {'tarjeta_id': tarjeta_id})
+            
+            conn.commit()
+            
+            return jsonify({'message': 'Método de pago eliminado exitosamente'}), 200
+            
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al eliminar método de pago: {str(e)}'}), 500
+
+# Obtener historial de recargas
+@app.route('/api/user/wallet/recharge-history', methods=['GET'])
+def get_recharge_history():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if not payload:
+            return jsonify({'error': 'Token inválido'}), 401
+        
+        user_id = payload['user_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            cursor.execute("""
+                SELECT 
+                    hr.ID,
+                    hr.FECHA,
+                    hr.MONTO,
+                    t.PROPIETARIO,
+                    t.NUMERO_TARJETA
+                FROM HISTORIAL_RECARGAS hr
+                JOIN CARTERA c ON hr.id_cartera = c.ID
+                JOIN METODO_PAGO mp ON hr.id_metodo_pago = mp.ID
+                JOIN TARJETAS t ON mp.id_tarjeta = t.ID
+                WHERE c.id_usuario = :user_id
+                ORDER BY hr.FECHA DESC
+            """, {'user_id': user_id})
+            
+            historial = []
+            for row in cursor.fetchall():
+                historial.append({
+                    'id': row[0],
+                    'fecha': row[1].strftime('%Y-%m-%d %H:%M:%S') if row[1] else "",
+                    'monto': float(row[2]),
+                    'tarjeta_propietario': row[3],
+                    'tarjeta_numero': f"****{row[4][-4:]}" if row[4] else ""
+                })
+            
+            return jsonify({'historial': historial}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener historial de recargas: {str(e)}'}), 500
+
+# Obtener opciones de pago del usuario (cartera + métodos de pago)
+@app.route('/api/user/payment-options', methods=['GET'])
+def get_payment_options():
+    try:
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'error': 'Token de autorización requerido'}), 401
+        
+        token = auth_header.replace('Bearer ', '')
+        payload = verify_token(token)
+        if not payload:
+            return jsonify({'error': 'Token inválido'}), 401
+        
+        user_id = payload['user_id']
+        
+        conn = db.engine.raw_connection()
+        cursor = conn.cursor()
+        
+        try:
+            opciones = []
+            
+            # Obtener cartera del usuario
+            cursor.execute("""
+                SELECT c.ID, c.MONTO 
+                FROM CARTERA c
+                WHERE c.id_usuario = :user_id
+            """, {'user_id': user_id})
+            
+            cartera = cursor.fetchone()
+            if cartera:
+                opciones.append({
+                    'tipo': 'cartera',
+                    'id': f"cartera_{cartera[0]}",
+                    'nombre': 'Cartera Digital',
+                    'descripcion': f'Saldo disponible: ${float(cartera[1]):.2f}',
+                    'saldo': float(cartera[1])
+                })
+            
+            # Obtener métodos de pago del usuario
+            cursor.execute("""
+                SELECT 
+                    mp.ID,
+                    t.PROPIETARIO,
+                    t.NUMERO_TARJETA,
+                    t.TIPO_TARJETA
+                FROM METODO_PAGO mp
+                JOIN TARJETAS t ON mp.id_tarjeta = t.ID
+                WHERE t.id_usuario = :user_id
+            """, {'user_id': user_id})
+            
+            for row in cursor.fetchall():
+                tipo_tarjeta = 'Visa' if row[3] == 'V' else 'MasterCard' if row[3] == 'M' else 'Otra'
+                opciones.append({
+                    'tipo': 'tarjeta',
+                    'id': f"metodo_{row[0]}",
+                    'nombre': f'{tipo_tarjeta} - {row[1]}',
+                    'descripcion': f'****{row[2][-4:]}',
+                    'metodo_pago_id': row[0]
+                })
+            
+            return jsonify({'opciones_pago': opciones}), 200
+            
+        finally:
+            cursor.close()
+            conn.close()
+            
+    except Exception as e:
+        return jsonify({'error': f'Error al obtener opciones de pago: {str(e)}'}), 500
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
