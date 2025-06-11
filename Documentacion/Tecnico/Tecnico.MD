@@ -452,3 +452,4 @@ las cuales contienen archivos importantens para el correcto funcionamiento del f
         Este componente utiliza JWT almacenado en la base de datos para autenticar las peticiones. El token debe estar disponible bajo la clave token.
     ![alt text](./img/susc.png)    
 
+Agradecimientos especiales: [Agradecimientos](https://www.youtube.com/watch?v=NgTuXg8tcD4&t=12s)
