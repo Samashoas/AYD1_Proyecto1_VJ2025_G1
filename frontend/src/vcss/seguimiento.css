@@ -1,0 +1,158 @@
+.seguimiento-container {
+  padding: 20px;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.seguimiento-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+}
+
+.seguimiento-header h2 {
+  color: #2c3e50;
+  margin-bottom: 15px;
+}
+
+.controles {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 15px;
+}
+
+.controles label {
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+  color: #34495e;
+}
+
+.controles select {
+  padding: 8px 12px;
+  border-radius: 4px;
+  border: 1px solid #bdc3c7;
+  background-color: #fff;
+  margin-top: 5px;
+  font-size: 14px;
+}
+
+.resumen {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+}
+
+.resumen-card {
+  flex: 1;
+  min-width: 200px;
+  background-color: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  text-align: center;
+}
+
+.resumen-card h3 {
+  color: #7f8c8d;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+
+.resumen-card .monto {
+  font-size: 28px;
+  font-weight: 700;
+  color: #2c3e50;
+  margin: 10px 0;
+}
+
+.resumen-card .periodo {
+  color: #95a5a6;
+  font-size: 14px;
+}
+
+.graficos-container {
+  display: flex;
+  gap: 30px;
+  margin-bottom: 40px;
+  flex-wrap: wrap;
+}
+
+.grafico-barras, .grafico-pie {
+  flex: 1;
+  min-width: 300px;
+  background-color: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.graficos-container h3 {
+  color: #2c3e50;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.sin-datos {
+  text-align: center;
+  color: #95a5a6;
+  padding: 50px 0;
+}
+
+.lista-suscripciones {
+  background-color: #fff;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  margin-bottom: 30px;
+}
+
+.lista-suscripciones h3 {
+  color: #2c3e50;
+  margin-bottom: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  padding: 12px 15px;
+  text-align: left;
+  border-bottom: 1px solid #ecf0f1;
+}
+
+th {
+  background-color: #f8f9fa;
+  color: #34495e;
+  font-weight: 600;
+}
+
+tr:hover {
+  background-color: #f8f9fa;
+}
+
+@media (max-width: 768px) {
+  .seguimiento-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  
+  .controles {
+    flex-direction: column;
+    width: 100%;
+  }
+  
+  .resumen-card {
+    min-width: 100%;
+  }
+  
+  .grafico-barras, .grafico-pie {
+    min-width: 100%;
+  }
+}

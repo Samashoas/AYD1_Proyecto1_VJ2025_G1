@@ -1,0 +1,79 @@
+/* Actualizar src/vcss/Esupscripciones.css */
+
+.esuscripciones-container {
+  min-height: 100vh;
+  background-color: #f8f9fa;
+}
+
+.user-info-bar {
+  border-left: 4px solid #007bff;
+}
+
+.service-card {
+  transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+  border: none;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.service-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.service-details {
+  background-color: #f8f9fa;
+  padding: 15px;
+  border-radius: 8px;
+  border-left: 4px solid #007bff;
+}
+
+.payment-option {
+  padding: 10px;
+  border-radius: 8px;
+  background-color: #f8f9fa;
+}
+
+.payment-option:hover {
+  background-color: #e9ecef;
+}
+
+.service-summary {
+  border-left: 4px solid #28a745;
+}
+
+.modal-header {
+  background-color: #f8f9fa;
+  border-bottom: 1px solid #dee2e6;
+}
+
+.form-check {
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 15px;
+  margin-bottom: 10px;
+  transition: border-color 0.2s ease-in-out;
+}
+
+.form-check:hover {
+  border-color: #007bff;
+}
+
+.form-check-input:checked ~ .form-check-label {
+  color: #007bff;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .esuscripciones-container {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  
+  .d-flex.gap-2 {
+    flex-direction: column;
+  }
+  
+  .service-card {
+    margin-bottom: 1rem;
+  }
+}

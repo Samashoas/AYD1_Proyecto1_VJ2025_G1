@@ -1,0 +1,80 @@
+Funciones del sistema:
+
+Endpoints Registro de usuarios(?
+    ✅🔗/api/register (POST) Registro de usuarios (todos menos el admin) se deben registrar en la plataforma; datos personales.
+
+    ✅/api/email-conf (PUT) Verificación de correo (?
+        Con un botón cambiar el estado de verificado a no verificado.
+        Según como está el front, poner un botón abajo para esto, sólo.
+
+Endpoints Login
+    ✅🔗/api/Login: (POST)
+        Pedir Username y contraseña. Manejar Bearer token para mantener Id usuario (o username)
+    ✅/api/reset-password: Recuperación de contraseña (POST para obtener el token, luego PUT?)
+        Solicitar correo, mandar "un correo" y pedir la nueva contraseña 2 veces, entonces se actualiza.
+        ** Esta sí consultarla para que todos estemos de acuerdo. 
+
+Endpoints gestión de perfiles(?
+    Gestión de perfil (PUT):
+        Actualizar la información de su perfil y contraseña desde su panel de usuario
+
+Funciones del administrador:
+
+Endpoint gestión de usuarios:
+    /api/admin/users (GET): Ver estado de los usuarios
+    /api/admin/users/{id} (PUT): Editar la info de los usuarios.
+    /api/admin/users/{id} (PUT): Pone la cuenta como "eliminada", la inhabilita sin borrar el registro.
+
+Endpoints gestión de suscripciones:
+    /api/admin/subs (GET): Ver todas las subs de todos los usuarios.
+    /api/admin/subs/status/<string:status>           # Filtrar por estado
+    /api/admin/subs/service/<string:service_type>    # Filtrar por tipo de servicio
+    /api/admin/subs/date/<string:date>               # Filtrar por fecha
+
+Endpoints gestión de servicios disponibles:
+    /api/admin/services (POST): Registrar un servicio con:
+        Nombre
+        Categoria
+        Desc
+        Precio
+        Tipo de plan
+    
+    /api/admin/services/{id} (PUT): Editar un servicio.
+    /api/admin/services/{id} (DELETE): Si se borra el registro, si no también con PUT
+
+Panel de control:
+    Librerías de python o grafana: Números de usuarios, servicios más suscritos, ingresos por mes, suscripciones activas/inactivas
+
+Reportes:
+    Generar y descargar reportes:
+        Subs por usuario
+        Subs por Categoria
+        total de ingreso por subs
+
+Funciones del usuario:
+    Ni idea xD
+
+Endpoints de Exploración y suscripciones a servicios:
+    /user/subs/ (GET): Exploración
+    /user/subs/name/str:name buscar por nombres
+    /user/subs/name/str:categorias buscar por categoria
+    /user/subs/ (POST): Poner cuál sub, plan y método de pago.
+
+Endpoints de gestión de suscripciones:
+    /user/subs/history (GET)
+    /user/subs/history/<int:subscription_id> (GET)
+    /user/subs/cancel/<int:subscription_id> (PUT)
+
+Endpoints de notificaciones (?)
+    Ni idea tampoco xD
+
+Endpoints de métodos de pago:
+    /user/payment/ (POST)
+    /user/payment/{} (PUT)
+    /user/payment/{} (DELETE)
+    
+    -: Simular una cartera digital, recargar de manera ficticia crédito, se puede descontar, ver historial de recargas y transacciones
+
+Endpoints seguimientos de gastos:
+    Gráficos y estadísticas
+    
