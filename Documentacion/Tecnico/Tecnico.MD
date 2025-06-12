@@ -453,3 +453,4 @@ las cuales contienen archivos importantens para el correcto funcionamiento del f
     ![alt text](./img/susc.png)    
 
 Agradecimientos especiales: [Agradecimientos](https://www.youtube.com/watch?v=NgTuXg8tcD4&t=12s)
+Version: v1.0.1
